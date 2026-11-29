@@ -26,6 +26,12 @@ const HEADER_ALIASES: Record<string, string> = {
   type: 'type',
   harga: 'price',
   'harga jual': 'price',
+  modal: 'costPrice',
+  'harga modal': 'costPrice',
+  'harga beli': 'costPrice',
+  hpp: 'costPrice',
+  cost: 'costPrice',
+  'cost price': 'costPrice',
   stok: 'stock',
   stock: 'stock',
   tersedia: 'available',
@@ -245,6 +251,9 @@ export async function importCatalogWorkbook(
     const category = sanitizeCategory(row.category) || 'Umum';
     const price = parseNonNegativeNumber(row.price);
     const type = parseItemType(row.type) || 'product';
+    const costPrice = row.costPrice === undefined || row.costPrice === null || normalizeText(row.costPrice) === ''
+      ? undefined
+      : parseNonNegativeNumber(row.costPrice);
     const stock = row.stock === undefined || row.stock === null || normalizeText(row.stock) === ''
       ? undefined
       : parseNonNegativeNumber(row.stock);
@@ -266,6 +275,11 @@ export async function importCatalogWorkbook(
       errors.push(`Baris ${excelRow}: stok tidak valid.`);
       return;
     }
+    if (row.costPrice !== undefined && row.costPrice !== null && normalizeText(row.costPrice) !== '' && costPrice === null) {
+      skipped += 1;
+      errors.push(`Baris ${excelRow}: harga modal tidak valid.`);
+      return;
+    }
 
     const existing =
       (requestedId && existingByKey.get(`id:${requestedId.toLowerCase()}`)) ||
@@ -281,6 +295,7 @@ export async function importCatalogWorkbook(
         reqStaffRole: sanitizeRole(row.reqStaffRole) || existing.reqStaffRole || 'Kasir',
         available: parseBoolean(row.available, existing.available ?? true),
         stock: type === 'product' ? stock : undefined,
+        costPrice: costPrice !== undefined ? costPrice : existing.costPrice,
         sku: sku || existing.sku,
         businessType: settings.businessType,
         merchantId: existing.merchantId,
@@ -305,6 +320,7 @@ export async function importCatalogWorkbook(
       reqStaffRole: sanitizeRole(row.reqStaffRole) || 'Kasir',
       available: parseBoolean(row.available, true),
       stock: type === 'product' ? stock : undefined,
+      costPrice: costPrice ?? undefined,
       sku: sku || undefined,
       businessType: settings.businessType,
     };
@@ -350,6 +366,7 @@ export function exportCatalogWorkbook(
     Kategori: product.category,
     Jenis: product.type === 'service' ? 'Jasa' : 'Produk',
     Harga: product.price,
+    Modal: product.costPrice ?? '',
     Stok: product.type === 'product' ? product.stock ?? '' : '',
     Tersedia: product.available ? 'Ya' : 'Tidak',
     'Peran Petugas': product.reqStaffRole || '',
@@ -362,6 +379,7 @@ export function exportCatalogWorkbook(
     Kategori: product.category,
     Jenis: product.type === 'service' ? 'Jasa' : 'Produk',
     Harga: product.price,
+    Modal: product.costPrice ?? '',
     Stok: product.type === 'product' ? product.stock ?? '' : '',
     Status: product.available ? 'Ready' : 'Habis',
     'Role/Petugas': product.reqStaffRole || '',
@@ -375,6 +393,7 @@ export function exportCatalogWorkbook(
       Kategori: categoryNames[0] || 'Umum',
       Jenis: 'Produk',
       Harga: 15000,
+      Modal: 10000,
       Stok: 10,
       Tersedia: 'Ya',
       'Peran Petugas': 'Kasir',

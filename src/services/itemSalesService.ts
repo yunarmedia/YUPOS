@@ -1,4 +1,4 @@
-import { Order } from '../types';
+import { Order, ProductItem } from '../types';
 
 /**
  * Satu baris rekap penjualan per menu/item.
@@ -16,6 +16,21 @@ export interface ItemSalesRow {
   totalRevenue: number;
   /** Jumlah transaksi (order) berbeda yang memuat item ini. */
   orderCount: number;
+  /**
+   * Harga modal per unit. Diambil dari snapshot item di order saat terjual;
+   * bila order lama tidak menyimpannya, dipakai modal dari katalog produk
+   * saat ini. undefined bila modal tidak diketahui (produk lama / jasa
+   * tanpa modal / biaya tambahan) — laporan menampilkan '-'.
+   */
+  costPrice?: number;
+  /** Total modal = costPrice * qty; undefined bila costPrice tidak diketahui. */
+  totalCost?: number;
+  /**
+   * Sisa stok saat ini dari katalog produk. Hanya untuk barang bertipe
+   * 'product' yang stoknya tercatat; undefined (tampil '-') untuk jasa,
+   * produk tanpa stok tercatat, dan item yang sudah tidak ada di katalog.
+   */
+  remainingStock?: number;
 }
 
 /**
@@ -23,9 +38,16 @@ export interface ItemSalesRow {
  * Hanya order berstatus 'selesai' yang dihitung; order pending/batal diabaikan.
  * Dikelompokkan per item (kunci: id item, fallback nama item), diurutkan
  * qty terbanyak dulu, lalu totalRevenue terbesar.
+ *
+ * `products` (opsional) dipakai untuk melengkapi dua info dari katalog saat
+ * ini: modal produk (bila snapshot order tidak menyimpannya) dan sisa stok.
  */
-export function aggregateItemSales(orders: Order[]): ItemSalesRow[] {
+export function aggregateItemSales(orders: Order[], products?: ProductItem[]): ItemSalesRow[] {
   const byKey = new Map<string, ItemSalesRow>();
+  const productById = new Map<string, ProductItem>();
+  (products || []).forEach((p) => {
+    if (p && p.id && !productById.has(p.id)) productById.set(p.id, p);
+  });
 
   orders
     .filter((o) => o.status === 'selesai')
@@ -33,10 +55,29 @@ export function aggregateItemSales(orders: Order[]): ItemSalesRow[] {
       const seenInOrder = new Set<string>();
       (order.items || []).forEach((item) => {
         const key = item.id || item.name || 'unknown';
+        const catalogProduct = productById.get(item.id);
+        // Modal: snapshot saat terjual dulu; bila tidak ada, pakai katalog.
+        const costPrice =
+          item.costPrice !== undefined
+            ? item.costPrice
+            : catalogProduct?.costPrice;
+        // Sisa stok hanya untuk barang yang stoknya tercatat di katalog.
+        const remainingStock =
+          catalogProduct?.type === 'product' && catalogProduct.stock !== undefined
+            ? catalogProduct.stock
+            : undefined;
         const existing = byKey.get(key);
         if (existing) {
           existing.qty += item.qty;
           existing.totalRevenue = existing.price * existing.qty;
+          if (existing.costPrice === undefined) existing.costPrice = costPrice;
+          existing.totalCost =
+            existing.costPrice !== undefined
+              ? existing.costPrice * existing.qty
+              : undefined;
+          if (existing.remainingStock === undefined) {
+            existing.remainingStock = remainingStock;
+          }
         } else {
           byKey.set(key, {
             itemId: item.id || '',
@@ -47,6 +88,9 @@ export function aggregateItemSales(orders: Order[]): ItemSalesRow[] {
             qty: item.qty,
             totalRevenue: (item.price || 0) * item.qty,
             orderCount: 0,
+            costPrice,
+            totalCost: costPrice !== undefined ? costPrice * item.qty : undefined,
+            remainingStock,
           });
         }
         // Hitung orderCount sekali per order per item (bukan per baris item).
@@ -65,7 +109,9 @@ export function aggregateItemSales(orders: Order[]): ItemSalesRow[] {
 
 /**
  * Teks rincian item terjual untuk laporan WA.
- * Format per baris: `- Nama xQty : Rp total` lalu `TOTAL ITEM TERJUAL: N item`.
+ * Baris lama tidak diubah: `- Nama xQty : Rp total` lalu
+ * `TOTAL ITEM TERJUAL: N item`. Modal & sisa stok ditambahkan sebagai
+ * section baru di bawahnya, supaya format laporan lama tetap sama persis.
  * Jika tidak ada penjualan: `- Belum ada item terjual`.
  */
 export function buildItemSalesText(
@@ -78,5 +124,19 @@ export function buildItemSalesText(
   );
   const totalQty = rows.reduce((sum, r) => sum + r.qty, 0);
   lines.push(`TOTAL ITEM TERJUAL: ${totalQty} item`);
+  lines.push('');
+  lines.push('*MODAL & SISA STOK*');
+  rows.forEach((r) => {
+    const modal =
+      r.costPrice !== undefined ? formatMoney(r.costPrice) : '-';
+    const stock =
+      r.remainingStock !== undefined ? `${r.remainingStock}` : '-';
+    lines.push(`- ${r.name}: Modal ${modal} | Sisa Stok ${stock}`);
+  });
+  const totalCost = rows.reduce((sum, r) => sum + (r.totalCost || 0), 0);
+  const hasCost = rows.some((r) => r.totalCost !== undefined);
+  lines.push(
+    `TOTAL MODAL: ${hasCost ? formatMoney(totalCost) : '-'}`,
+  );
   return lines.join('\n');
 }

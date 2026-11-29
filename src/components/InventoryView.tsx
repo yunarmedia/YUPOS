@@ -42,6 +42,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [reqStaffRole, setReqStaffRole] = useState('');
   const [available, setAvailable] = useState(true);
   const [stock, setStock] = useState('');
+  const [costPrice, setCostPrice] = useState('');
   const [searchKw, setSearchKw] = useState('');
   const [isImporting, setIsImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -79,6 +80,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       return;
     }
 
+    const numCost = costPrice.trim() === '' ? undefined : parseInt(costPrice, 10);
+    if (numCost !== undefined && (isNaN(numCost) || numCost < 0)) {
+      onShowToast('Harga modal tidak valid!', 'error');
+      return;
+    }
+
     onSaveProduct(
       {
         name,
@@ -88,6 +95,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         reqStaffRole: reqStaffRole || roles[0],
         available,
         stock: type === 'product' && stock ? parseInt(stock, 10) : undefined,
+        costPrice: numCost,
         businessType: settings.businessType,
       },
       editingId || undefined
@@ -109,6 +117,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setReqStaffRole(p.reqStaffRole);
     setAvailable(p.available);
     setStock(p.stock !== undefined ? p.stock.toString() : '');
+    setCostPrice(p.costPrice !== undefined ? p.costPrice.toString() : '');
   };
 
   const resetForm = () => {
@@ -120,6 +129,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setReqStaffRole(roles[0] || '');
     setAvailable(true);
     setStock('');
+    setCostPrice('');
   };
 
   const handleExportCatalog = () => {
@@ -295,6 +305,23 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Harga Modal (Rp) (Opsional)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={costPrice}
+                onChange={(e) => setCostPrice(e.target.value)}
+                placeholder="Biaya pokok per unit, boleh dikosongkan"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <p className="text-[10px] text-slate-400 font-medium mt-1">
+                Dipakai untuk menghitung total modal di laporan item terjual.
+              </p>
+            </div>
+
             {type === 'product' && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -382,6 +409,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <th className="p-3">Nama & Jenis</th>
                     <th className="p-3">Kategori</th>
                     <th className="p-3">Harga</th>
+                    <th className="p-3">Modal</th>
+                    <th className="p-3">Stok</th>
                     <th className="p-3">Status</th>
                     <th className="p-3 text-right">Aksi</th>
                   </tr>
@@ -411,6 +440,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         <td className="p-3 font-semibold text-slate-600">{p.category}</td>
                         <td className="p-3 font-black text-blue-600 whitespace-nowrap">
                           {formatRp(p.price)}
+                        </td>
+                        <td className="p-3 font-semibold text-slate-600 whitespace-nowrap">
+                          {p.costPrice !== undefined ? formatRp(p.costPrice) : '-'}
+                        </td>
+                        <td className="p-3 font-semibold text-slate-600 whitespace-nowrap">
+                          {p.type === 'product'
+                            ? (p.stock !== undefined ? p.stock : '-')
+                            : '-'}
                         </td>
                         <td className="p-3 whitespace-nowrap">
                           {p.available ? (

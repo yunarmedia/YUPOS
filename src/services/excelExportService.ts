@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { Order, Expense } from '../types';
+import { Order, Expense, ProductItem } from '../types';
 import { aggregateItemSales, ItemSalesRow } from './itemSalesService';
 
 export interface DateFilterRange {
@@ -549,21 +549,37 @@ export function buildItemSalesSheetRows(
       'Qty Terjual',
       'Total (Rp)',
       'Jumlah Transaksi',
+      'Modal Satuan (Rp)',
+      'Total Modal (Rp)',
+      'Sisa Stok',
     ],
   ];
 
   rows.forEach((r) => {
-    sheetRows.push([r.name, r.category, r.price, r.qty, r.totalRevenue, r.orderCount]);
+    sheetRows.push([
+      r.name,
+      r.category,
+      r.price,
+      r.qty,
+      r.totalRevenue,
+      r.orderCount,
+      r.costPrice !== undefined ? r.costPrice : '-',
+      r.totalCost !== undefined ? r.totalCost : '-',
+      r.remainingStock !== undefined ? r.remainingStock : '-',
+    ]);
   });
 
   const totalQty = rows.reduce((sum, r) => sum + r.qty, 0);
   const totalRevenue = rows.reduce((sum, r) => sum + r.totalRevenue, 0);
+  const totalCost = rows.reduce((sum, r) => sum + (r.totalCost || 0), 0);
+  const hasCost = rows.some((r) => r.totalCost !== undefined);
 
   sheetRows.push([]);
   sheetRows.push(['=== RINGKASAN ITEM TERJUAL ===']);
   sheetRows.push(['Jumlah Menu/Item Berbeda', rows.length]);
   sheetRows.push(['Total Qty Terjual', totalQty]);
   sheetRows.push(['TOTAL OMZET ITEM (Rp)', totalRevenue]);
+  sheetRows.push(['TOTAL MODAL ITEM (Rp)', hasCost ? totalCost : '-']);
 
   return sheetRows;
 }
@@ -571,8 +587,9 @@ export function buildItemSalesSheetRows(
 export function exportItemSalesSpreadsheet(
   orders: Order[],
   filterLabel: string = 'Harian',
+  products?: ProductItem[],
 ) {
-  const rows = aggregateItemSales(orders);
+  const rows = aggregateItemSales(orders, products);
   const sheetRows = buildItemSalesSheetRows(rows, filterLabel);
 
   const ws = XLSX.utils.aoa_to_sheet(sheetRows);
@@ -590,7 +607,8 @@ export function exportMasterSpreadsheet(
   orders: Order[],
   expenses: Expense[],
   filterLabel: string = 'Harian',
-  businessType?: string
+  businessType?: string,
+  products?: ProductItem[],
 ) {
   const wb = XLSX.utils.book_new();
 
@@ -641,7 +659,7 @@ export function exportMasterSpreadsheet(
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(expRows), 'Rincian Pengeluaran');
 
   // Sheet 3: Item Terjual (berlaku untuk semua tipe bisnis, termasuk FnB)
-  const itemSalesRows = aggregateItemSales(orders);
+  const itemSalesRows = aggregateItemSales(orders, products);
   XLSX.utils.book_append_sheet(
     wb,
     XLSX.utils.aoa_to_sheet(buildItemSalesSheetRows(itemSalesRows, filterLabel)),
