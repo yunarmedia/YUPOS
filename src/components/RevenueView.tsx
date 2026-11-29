@@ -16,6 +16,7 @@ import {
   Layers
 } from 'lucide-react';
 import { Order, Expense, StoreSettings } from '../types';
+import { aggregateItemSales, buildItemSalesText } from '../services/itemSalesService';
 
 interface RevenueViewProps {
   orders: Order[];
@@ -132,6 +133,22 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
     }).format(num);
   };
 
+  // Item terjual hari ini (hanya order selesai pada tanggal terpilih).
+  const itemSales = useMemo(
+    () =>
+      aggregateItemSales(
+        orders.filter((o) => o.date === selectedDate || o.date === targetDateFormatted),
+      ),
+    [orders, selectedDate, targetDateFormatted],
+  );
+  const itemSalesTotals = useMemo(
+    () => ({
+      totalQty: itemSales.reduce((sum, r) => sum + r.qty, 0),
+      totalRevenue: itemSales.reduce((sum, r) => sum + r.totalRevenue, 0),
+    }),
+    [itemSales],
+  );
+
   const handleSavePetty = () => {
     const val = Number(pettyCashInput) || 0;
     onSavePettyCash(val);
@@ -172,6 +189,9 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
     report += `TOTAL KELUAR: ${formatReportRp(stats.totalExpenses)}\n`;
     report += `_________________________\n`;
     report += `SISA CASH (FISIK LACI): ${formatReportRp(stats.physicalCashRemaining)}\n\n`;
+    report += `__________________________\n`;
+    report += `*ITEM TERJUAL HARI INI*\n`;
+    report += `${buildItemSalesText(itemSales, formatReportRp)}\n\n`;
     report += `*(${formatReportRp(stats.physicalCashRemaining)})*`;
 
     return report;
@@ -220,6 +240,25 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
 
     const wsExpenses = XLSX.utils.aoa_to_sheet(expenseData);
     XLSX.utils.book_append_sheet(wb, wsExpenses, 'Pengeluaran');
+
+    // Sheet 3: Item Terjual (hanya order selesai pada tanggal terpilih)
+    const itemSalesData: any[] = [
+      ['LAPORAN ITEM TERJUAL', settings.storeName],
+      ['Tanggal', targetDateFormatted || selectedDate],
+      [],
+      ['Menu/Item', 'Kategori', 'Harga Satuan', 'Qty Terjual', 'Total', 'Jumlah Transaksi'],
+    ];
+
+    itemSales.forEach((r) => {
+      itemSalesData.push([r.name, r.category, r.price, r.qty, r.totalRevenue, r.orderCount]);
+    });
+
+    itemSalesData.push([]);
+    itemSalesData.push(['TOTAL ITEM TERJUAL', '', '', itemSalesTotals.totalQty, itemSalesTotals.totalRevenue, '']);
+    itemSalesData.push(['JUMLAH MENU/ITEM BERBEDA', itemSales.length]);
+
+    const wsItemSales = XLSX.utils.aoa_to_sheet(itemSalesData);
+    XLSX.utils.book_append_sheet(wb, wsItemSales, 'Item Terjual');
 
     XLSX.writeFile(wb, `Laporan_Omzet_${settings.storeName.replace(/\s+/g, '_')}_${selectedDate}.xlsx`);
     onShowToast('File Excel berhasil diunduh!', 'success');
@@ -483,6 +522,67 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Item Terjual Hari Ini */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-emerald-600" />
+            Item Terjual Hari Ini
+            <span className="text-[11px] font-bold text-slate-400">
+              {targetDateFormatted || selectedDate}
+            </span>
+          </h4>
+          <div className="flex gap-2 text-[11px] font-bold">
+            <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg border border-emerald-200">
+              Total: {itemSalesTotals.totalQty} item terjual
+            </span>
+            <span className="px-2.5 py-1 bg-slate-50 text-slate-700 rounded-lg border border-slate-200">
+              Omzet item: {formatRp(itemSalesTotals.totalRevenue)}
+            </span>
+          </div>
+        </div>
+        {itemSales.length === 0 ? (
+          <p className="text-xs text-slate-400 py-4 text-center font-semibold">
+            Belum ada item terjual pada tanggal ini.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold">
+                <tr>
+                  <th className="py-2.5 px-3">Menu/Item</th>
+                  <th className="py-2.5 px-3">Kategori</th>
+                  <th className="py-2.5 px-3 text-right">Harga</th>
+                  <th className="py-2.5 px-3 text-center">Qty Terjual</th>
+                  <th className="py-2.5 px-3 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium">
+                {itemSales.map((r) => (
+                  <tr key={r.itemId || r.name} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-bold text-slate-900">{r.name}</td>
+                    <td className="py-2.5 px-3 text-slate-600">{r.category}</td>
+                    <td className="py-2.5 px-3 text-right text-slate-600">{formatRp(r.price)}</td>
+                    <td className="py-2.5 px-3 text-center font-black text-emerald-700">{r.qty}</td>
+                    <td className="py-2.5 px-3 text-right font-black text-slate-900">{formatRp(r.totalRevenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="bg-slate-50 border-t border-slate-200 font-extrabold text-slate-900">
+                <tr>
+                  <td className="py-2.5 px-3" colSpan={3}>Total ({itemSales.length} menu/item)</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700">{itemSalesTotals.totalQty}</td>
+                  <td className="py-2.5 px-3 text-right">{formatRp(itemSalesTotals.totalRevenue)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+        <p className="text-[10px] text-slate-400 font-semibold mt-2">
+          Total item dihitung dari harga satuan x qty (omzet kotor, tanpa alokasi diskon/PPN).
+        </p>
+      </div>
 
       {/* FINAL CASH DRAWER CALCULATION CARD */}
       <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 shadow-xl border border-slate-800 space-y-4">

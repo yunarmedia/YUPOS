@@ -467,7 +467,8 @@ export default function App() {
       customerCode: string;
       isMember: boolean;
       registerAsMember?: boolean;
-    }
+    },
+    paymentDetails?: { cashReceived?: number; changeAmount?: number }
   ) => {
     const currentMId = requireMerchantId();
     if (!currentMId) return;
@@ -477,6 +478,30 @@ export default function App() {
     const ppnRate = settings.ppnEnabled ? (settings.ppnRate ?? 0) : 0;
     const ppn = ppnRate > 0 ? Math.round(afterDiscount * (ppnRate / 100)) : 0;
     const finalTotal = afterDiscount + ppn;
+
+    // Kembalian: hanya transaksi selesai yang menyimpan uang diterima/kembalian.
+    // - Cash selesai: pakai paymentDetails dari modal bayar (tolak bila uang kurang).
+    // - Non-Cash selesai: uang diterima = total, kembalian 0 (lunas pas).
+    // - Pending/gantung: field tidak disimpan (dihapus bila sebelumnya ada).
+    let cashFields: { cashReceived?: number; changeAmount?: number };
+    if (status === 'selesai' && paymentMethod === 'Cash') {
+      const received = paymentDetails?.cashReceived;
+      if (received != null) {
+        if (received < finalTotal) {
+          showToast(`Uang diterima kurang ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(finalTotal - received)}. Transaksi tidak disimpan.`, 'error');
+          return;
+        }
+        cashFields = { cashReceived: received, changeAmount: paymentDetails?.changeAmount ?? received - finalTotal };
+      } else if (editingOrder?.cashReceived != null && editingOrder.cashReceived >= finalTotal) {
+        cashFields = { cashReceived: editingOrder.cashReceived, changeAmount: editingOrder.changeAmount ?? editingOrder.cashReceived - finalTotal };
+      } else {
+        cashFields = {};
+      }
+    } else if (status === 'selesai') {
+      cashFields = { cashReceived: finalTotal, changeAmount: 0 };
+    } else {
+      cashFields = { cashReceived: undefined, changeAmount: undefined };
+    }
 
     const now = new Date();
     const todayDate = now.toISOString().split('T')[0];
@@ -504,6 +529,7 @@ export default function App() {
         total: finalTotal,
         status,
         payment: paymentMethod,
+        ...cashFields,
       };
 
       const updated = orders.map((o) => (o.id === editingOrder.id ? savedOrder : o));
@@ -531,6 +557,7 @@ export default function App() {
         total: finalTotal,
         status,
         payment: paymentMethod,
+        ...cashFields,
         shift: settings.activeShift,
         cashierName: cashierName || 'Kasir',
         businessType: currentBType,

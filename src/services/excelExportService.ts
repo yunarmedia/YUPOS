@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { Order, Expense } from '../types';
+import { aggregateItemSales, ItemSalesRow } from './itemSalesService';
 
 export interface DateFilterRange {
   startDate: string; // YYYY-MM-DD
@@ -528,7 +529,62 @@ export function exportTreatmentSpreadsheet(
 }
 
 /**
- * 5. Master Export: All 4 Sheets in a single Excel Workbook!
+ * 5. Extract Data Item Terjual Per Hari Secara Rinci (per menu/item)
+ * Hanya order berstatus 'selesai' yang dihitung. Total per item adalah
+ * omzet kotor (harga satuan x qty) tanpa alokasi diskon/PPN.
+ */
+export function buildItemSalesSheetRows(
+  rows: ItemSalesRow[],
+  filterLabel: string = 'Harian',
+): any[][] {
+  const sheetRows: any[][] = [
+    ['LAPORAN ITEM TERJUAL HARIAN (PER MENU/ITEM)'],
+    [`Periode: ${filterLabel}`],
+    [`Dicetak pada: ${new Date().toLocaleString('id-ID')}`],
+    [],
+    [
+      'Menu/Item',
+      'Kategori',
+      'Harga Satuan (Rp)',
+      'Qty Terjual',
+      'Total (Rp)',
+      'Jumlah Transaksi',
+    ],
+  ];
+
+  rows.forEach((r) => {
+    sheetRows.push([r.name, r.category, r.price, r.qty, r.totalRevenue, r.orderCount]);
+  });
+
+  const totalQty = rows.reduce((sum, r) => sum + r.qty, 0);
+  const totalRevenue = rows.reduce((sum, r) => sum + r.totalRevenue, 0);
+
+  sheetRows.push([]);
+  sheetRows.push(['=== RINGKASAN ITEM TERJUAL ===']);
+  sheetRows.push(['Jumlah Menu/Item Berbeda', rows.length]);
+  sheetRows.push(['Total Qty Terjual', totalQty]);
+  sheetRows.push(['TOTAL OMZET ITEM (Rp)', totalRevenue]);
+
+  return sheetRows;
+}
+
+export function exportItemSalesSpreadsheet(
+  orders: Order[],
+  filterLabel: string = 'Harian',
+) {
+  const rows = aggregateItemSales(orders);
+  const sheetRows = buildItemSalesSheetRows(rows, filterLabel);
+
+  const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Item Terjual Harian');
+
+  const fileName = `Item_Terjual_Harian_${new Date().toISOString().split('T')[0]}.xlsx`;
+  XLSX.writeFile(wb, fileName);
+}
+
+/**
+ * 6. Master Export: All 5 Sheets in a single Excel Workbook!
  */
 export function exportMasterSpreadsheet(
   orders: Order[],
@@ -584,15 +640,23 @@ export function exportMasterSpreadsheet(
   expRows.push(['GRAND TOTAL PENGELUARAN', totExp]);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(expRows), 'Rincian Pengeluaran');
 
-  // F&B uses only income and expense extraction. Do not include Body Cloud
-  // or treatment/commission sheets for this business type.
+  // Sheet 3: Item Terjual (berlaku untuk semua tipe bisnis, termasuk FnB)
+  const itemSalesRows = aggregateItemSales(orders);
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.aoa_to_sheet(buildItemSalesSheetRows(itemSalesRows, filterLabel)),
+    'Item Terjual',
+  );
+
+  // F&B uses only income, expense, and item-sales extraction. Do not include
+  // Body Cloud or treatment/commission sheets for this business type.
   if (businessType === 'fnb') {
     const fileName = `YuPOS_FnB_Extract_${new Date().toISOString().split('T')[0]}.xlsx`;
     XLSX.writeFile(wb, fileName);
     return;
   }
 
-  // Sheet 3: Body Cloud 50-50
+  // Sheet 4: Body Cloud 50-50
   const bcData = extractBodyCloudData(orders);
   const bcRows: any[][] = [
     ['PENJUALAN BODY CLOUD (BAGI HASIL: BARBER 50% - OWNER 50%)'],
@@ -609,7 +673,7 @@ export function exportMasterSpreadsheet(
   bcRows.push(['TOTAL BERSIH OWNER (50%)', bcData.grandOwnerShare]);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(bcRows), 'Body Cloud 50-50');
 
-  // Sheet 4: Treatment Insentif 20%
+  // Sheet 5: Treatment Insentif 20%
   const trData = extractTreatmentData(orders);
   const trRows: any[][] = [
     ['TREATMENT PER KARYAWAN & INSENTIF 20% (Total Harga Treatment x 20%)'],

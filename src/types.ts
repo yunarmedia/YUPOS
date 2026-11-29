@@ -63,6 +63,10 @@ export interface Order {
   total: number;
   status: OrderStatus;
   payment: string;
+  /** Uang tunai yang diterima dari customer (hanya transaksi Cash selesai). */
+  cashReceived?: number;
+  /** Kembalian yang diberikan ke customer = cashReceived - total (hanya Cash selesai). */
+  changeAmount?: number;
   shift: string;
   cashierName: string;
   businessType?: BusinessType;
