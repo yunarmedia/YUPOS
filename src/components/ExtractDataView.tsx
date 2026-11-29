@@ -13,20 +13,23 @@ import {
   Users, 
   CheckCircle2,
   Sparkles,
-  Search
+  Search,
+  ShoppingBag
 } from 'lucide-react';
 import { Order, Expense, StoreSettings } from '../types';
-import { 
-  filterOrdersByDate, 
-  filterExpensesByDate, 
-  exportIncomeSpreadsheet, 
-  exportExpensesSpreadsheet, 
-  exportBodyCloudSpreadsheet, 
-  exportTreatmentSpreadsheet, 
+import {
+  filterOrdersByDate,
+  filterExpensesByDate,
+  exportIncomeSpreadsheet,
+  exportExpensesSpreadsheet,
+  exportBodyCloudSpreadsheet,
+  exportTreatmentSpreadsheet,
   exportMasterSpreadsheet,
+  exportItemSalesSpreadsheet,
   extractBodyCloudData,
   extractTreatmentData
 } from '../services/excelExportService';
+import { aggregateItemSales } from '../services/itemSalesService';
 
 interface ExtractDataViewProps {
   orders: Order[];
@@ -35,7 +38,7 @@ interface ExtractDataViewProps {
   onShowToast: (msg: string, type: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
-type ExtractTab = 'income' | 'expenses' | 'bodycloud' | 'treatment';
+type ExtractTab = 'income' | 'expenses' | 'bodycloud' | 'treatment' | 'itemsales';
 
 export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
   orders,
@@ -148,6 +151,28 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
     return extractBodyCloudData(filteredOrders);
   }, [filteredOrders]);
 
+  // Item Terjual computations (per menu/item, hanya order selesai)
+  const itemSalesData = useMemo(() => {
+    return aggregateItemSales(filteredOrders);
+  }, [filteredOrders]);
+
+  const itemSalesStats = useMemo(() => {
+    return {
+      totalQty: itemSalesData.reduce((sum, r) => sum + r.qty, 0),
+      distinctCount: itemSalesData.length,
+      totalRevenue: itemSalesData.reduce((sum, r) => sum + r.totalRevenue, 0),
+    };
+  }, [itemSalesData]);
+
+  // Item terjual yang cocok dengan pencarian nama/kategori
+  const filteredItemSales = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    if (!q) return itemSalesData;
+    return itemSalesData.filter(
+      (r) => r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q),
+    );
+  }, [itemSalesData, searchTerm]);
+
   // Treatment computations (Total Harga x 20% = Insentif)
   const treatmentData = useMemo(() => {
     return extractTreatmentData(filteredOrders);
@@ -194,10 +219,20 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
     }
   };
 
+  const handleExportItemSales = () => {
+    try {
+      exportItemSalesSpreadsheet(filteredOrders, filterLabel);
+      onShowToast('Spreadsheet Item Terjual berhasil diunduh (.xlsx)!', 'success');
+    } catch (e) {
+      console.error(e);
+      onShowToast('Gagal mengekspor data item terjual.', 'error');
+    }
+  };
+
   const handleExportMaster = () => {
     try {
       exportMasterSpreadsheet(filteredOrders, filteredExpenses, filterLabel, settings.businessType);
-      onShowToast(settings.businessType === 'fnb' ? 'Rekap FnB 2-Sheet Excel berhasil diunduh (.xlsx)!' : 'Rekap Lengkap 4-Sheet Excel berhasil diunduh (.xlsx)!', 'success');
+      onShowToast(settings.businessType === 'fnb' ? 'Rekap FnB 3-Sheet Excel berhasil diunduh (.xlsx)!' : 'Rekap Lengkap 5-Sheet Excel berhasil diunduh (.xlsx)!', 'success');
     } catch (e) {
       console.error(e);
       onShowToast('Gagal mengekspor rekap spreadsheet.', 'error');
@@ -228,7 +263,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           className="px-4 py-3 bg-white hover:bg-emerald-50 text-emerald-800 font-black rounded-2xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-black/10 transition-all shrink-0 active:scale-95"
         >
           <Download className="w-4 h-4 text-emerald-600" />
-          <span>{settings.businessType === 'fnb' ? 'Unduh Rekap Lengkap (2 Sheet)' : 'Unduh Rekap Lengkap (4 Sheet Sekaligus)'}</span>
+          <span>{settings.businessType === 'fnb' ? 'Unduh Rekap Lengkap (3 Sheet)' : 'Unduh Rekap Lengkap (5 Sheet Sekaligus)'}</span>
         </button>
       </div>
 
@@ -304,7 +339,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className={`grid grid-cols-2 ${settings.businessType === 'fnb' ? 'lg:grid-cols-2' : 'lg:grid-cols-4'} gap-2.5`}>
+      <div className={`grid grid-cols-2 ${settings.businessType === 'fnb' ? 'lg:grid-cols-3' : 'lg:grid-cols-5'} gap-2.5`}>
         {/* Tab 1: Pemasukan */}
         <button
           type="button"
@@ -416,6 +451,32 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           </button>
           </>
         )}
+
+        {/* Tab Item Terjual */}
+        <button
+          type="button"
+          onClick={() => setActiveExtractTab('itemsales')}
+          className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+            activeExtractTab === 'itemsales'
+              ? 'bg-white border-emerald-500 shadow-md ring-2 ring-emerald-500/20'
+              : 'bg-white/70 border-slate-200 hover:bg-white text-slate-700'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+              <ShoppingBag className="w-4 h-4" />
+            </span>
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+              {itemSalesStats.totalQty} Terjual
+            </span>
+          </div>
+          <div className="mt-2">
+            <h4 className="text-xs font-black text-slate-900 leading-tight">{settings.businessType === 'fnb' ? '3. Item Terjual' : '5. Item Terjual'}</h4>
+            <p className="text-[11px] font-extrabold text-emerald-600 mt-0.5">
+              Rp {itemSalesStats.totalRevenue.toLocaleString('id-ID')}
+            </p>
+          </div>
+        </button>
       </div>
 
       {/* Active Tab View Details */}
@@ -942,6 +1003,123 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                           Rp {r.incentive.toLocaleString('id-ID')}
                         </td>
                         <td className="py-2.5 px-4 text-slate-600">{r.customer}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* 5. ITEM TERJUAL PER MENU/ITEM TAB */}
+      {activeExtractTab === 'itemsales' && (
+        <div className="space-y-4 animate-in fade-in">
+          {/* Summary Row */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+              <p className="text-[11px] font-bold text-slate-500">Total Qty Terjual</p>
+              <h3 className="text-base sm:text-lg font-black text-emerald-600 mt-1">
+                {itemSalesStats.totalQty} Item
+              </h3>
+            </div>
+            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+              <p className="text-[11px] font-bold text-slate-500">Jumlah Menu/Item Berbeda</p>
+              <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1">
+                {itemSalesStats.distinctCount} Menu/Item
+              </h3>
+            </div>
+            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+              <p className="text-[11px] font-bold text-slate-500">Total Omzet Item</p>
+              <h3 className="text-base sm:text-lg font-black text-blue-600 mt-1">
+                Rp {itemSalesStats.totalRevenue.toLocaleString('id-ID')}
+              </h3>
+            </div>
+          </div>
+
+          {/* Action Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
+            <div>
+              <h3 className="font-extrabold text-sm text-slate-900">
+                Item Terjual Per Menu/Item ({filterLabel})
+              </h3>
+              <p className="text-xs text-slate-500">
+                Rincian jumlah setiap menu/item yang terjual dari transaksi selesai — total dihitung dari harga satuan x qty (omzet kotor, tanpa alokasi diskon/PPN).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportItemSales}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
+            >
+              <Download className="w-4 h-4" />
+              <span>Unduh Spreadsheet Item Terjual (.xlsx)</span>
+            </button>
+          </div>
+
+          {/* Search */}
+          <div className="bg-white p-3 rounded-2xl border border-slate-200 flex items-center gap-2">
+            <Search className="w-4 h-4 text-slate-400 shrink-0 ml-1" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Cari menu/item atau kategori..."
+              className="flex-1 bg-transparent text-xs font-bold text-slate-900 focus:outline-none"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="text-[11px] font-black text-slate-500 bg-slate-100 px-2 py-1 rounded-lg"
+              >
+                Hapus
+              </button>
+            )}
+          </div>
+
+          {/* Data Table Preview */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div className="overflow-auto max-h-[55dvh]">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold sticky top-0">
+                  <tr>
+                    <th className="py-3 px-4">Menu/Item</th>
+                    <th className="py-3 px-4">Kategori</th>
+                    <th className="py-3 px-4 text-right">Harga Satuan</th>
+                    <th className="py-3 px-4 text-center">Qty Terjual</th>
+                    <th className="py-3 px-4 text-right">Total</th>
+                    <th className="py-3 px-4 text-center">Jumlah Transaksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {filteredItemSales.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-400">
+                        {itemSalesData.length === 0
+                          ? 'Tidak ada item terjual pada rentang tanggal ini.'
+                          : 'Tidak ada menu/item yang cocok dengan pencarian.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredItemSales.map((r) => (
+                      <tr key={r.itemId || r.name} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-4 font-bold text-slate-900">{r.name}</td>
+                        <td className="py-2.5 px-4">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">
+                            {r.category}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-slate-600">
+                          Rp {r.price.toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2.5 px-4 text-center font-black text-emerald-700">{r.qty}</td>
+                        <td className="py-2.5 px-4 text-right font-black text-slate-900">
+                          Rp {r.totalRevenue.toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2.5 px-4 text-center font-bold text-slate-700">
+                          {r.orderCount} Trx
+                        </td>
                       </tr>
                     ))
                   )}

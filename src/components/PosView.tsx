@@ -19,7 +19,8 @@ interface PosViewProps {
     discount: number,
     discountType: 'Rp' | '%',
     discountValue: number,
-    customerDetails?: { name: string; phone: string; customerCode: string; isMember: boolean; registerAsMember?: boolean }
+    customerDetails?: { name: string; phone: string; customerCode: string; isMember: boolean; registerAsMember?: boolean },
+    paymentDetails?: { cashReceived?: number; changeAmount?: number }
   ) => void;
   onPrintCart: (customerNote: string, discount: number) => void;
   onCancelEditOrder?: () => void;
@@ -53,6 +54,15 @@ export const PosView: React.FC<PosViewProps> = ({
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [customerError, setCustomerError] = useState<string | null>(null);
   const customerSearchRef = useRef<HTMLDivElement>(null);
+
+  // Modal bayar tunai (hitung kembalian otomatis) — hanya untuk tombol CASH.
+  const [showCashModal, setShowCashModal] = useState(false);
+  const [cashReceivedInput, setCashReceivedInput] = useState('');
+  const [pendingCashCheckout, setPendingCashCheckout] = useState<{
+    customerText: string;
+    customerDetails?: { name: string; phone: string; customerCode: string; isMember: boolean; registerAsMember?: boolean };
+  } | null>(null);
+  const cashInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -183,20 +193,25 @@ export const PosView: React.FC<PosViewProps> = ({
     setSelectedCustomer(null); setCustomerName(''); setCustomerPhone(''); setCustomerCode(''); setIsMember(false); setRegisterAsMember(false); setSearchCustomerQuery(''); setCustomerError(null);
   };
 
-  const handleCheckout = (status: 'selesai' | 'pending', paymentMethod: string) => {
-    if (!cart.length) return;
+  // Validasi keranjang & customer, lalu siapkan payload checkout.
+  // Mengembalikan null bila belum valid (sudah menampilkan pesan error).
+  const buildCheckoutPayload = (): {
+    customerText: string;
+    customerDetails?: { name: string; phone: string; customerCode: string; isMember: boolean; registerAsMember?: boolean };
+  } | null => {
+    if (!cart.length) return null;
     const name = customerName.trim();
     if (!name) {
       setCustomerError('Nama Customer wajib diisi!');
       onShowToast?.('Nama customer wajib diisi untuk transaksi!', 'error');
       setMobileTab('cart');
-      return;
+      return null;
     }
     if (!isFnb && !customerPhone.trim()) {
       setCustomerError('Nomor Telepon Customer wajib diisi!');
       onShowToast?.('Nomor Telepon customer wajib diisi untuk transaksi!', 'error');
       setMobileTab('cart');
-      return;
+      return null;
     }
     setCustomerError(null);
     const customerText = isFnb
@@ -209,10 +224,43 @@ export const PosView: React.FC<PosViewProps> = ({
       isMember: isMember || registerAsMember,
       registerAsMember,
     };
-    onSaveOrder(status, paymentMethod, customerText, discountAmount, discountType, discountValue, customerDetails);
-    if (status === 'selesai') {
-      setSelectedCustomer(null); setCustomerName(''); setCustomerPhone(''); setCustomerCode(''); setIsMember(false); setRegisterAsMember(false); setSeatOrTableNote(''); setSearchCustomerQuery('');
+    return { customerText, customerDetails };
+  };
+
+  const resetCustomerForm = () => {
+    setSelectedCustomer(null); setCustomerName(''); setCustomerPhone(''); setCustomerCode(''); setIsMember(false); setRegisterAsMember(false); setSeatOrTableNote(''); setSearchCustomerQuery('');
+  };
+
+  const handleCheckout = (status: 'selesai' | 'pending', paymentMethod: string) => {
+    const payload = buildCheckoutPayload();
+    if (!payload) return;
+    // CASH: buka modal bayar tunai dulu untuk input uang diterima & hitung kembalian.
+    if (status === 'selesai' && paymentMethod === 'Cash') {
+      setPendingCashCheckout(payload);
+      setCashReceivedInput('');
+      setShowCashModal(true);
+      return;
     }
+    onSaveOrder(status, paymentMethod, payload.customerText, discountAmount, discountType, discountValue, payload.customerDetails);
+    if (status === 'selesai') resetCustomerForm();
+  };
+
+  const cashReceivedValue = Math.round(Number(cashReceivedInput) || 0);
+  const hasCashInput = cashReceivedInput.trim() !== '' && Number.isFinite(Number(cashReceivedInput));
+  const cashChange = cashReceivedValue - finalTotal;
+  const isCashValid = hasCashInput && cashReceivedValue >= finalTotal;
+
+  const closeCashModal = () => {
+    setShowCashModal(false);
+    setCashReceivedInput('');
+    setPendingCashCheckout(null);
+  };
+
+  const handleConfirmCashPayment = () => {
+    if (!pendingCashCheckout || !isCashValid) return;
+    onSaveOrder('selesai', 'Cash', pendingCashCheckout.customerText, discountAmount, discountType, discountValue, pendingCashCheckout.customerDetails, { cashReceived: cashReceivedValue, changeAmount: cashChange });
+    resetCustomerForm();
+    closeCashModal();
   };
 
   const handleTriggerPrintBill = () => {
@@ -294,6 +342,8 @@ export const PosView: React.FC<PosViewProps> = ({
           <div className="grid grid-cols-2 gap-2"><button onClick={() => handleCheckout('selesai', 'Cash')} disabled={!cart.length} className="py-3 px-3 bg-emerald-600 text-white rounded-xl text-xs font-black disabled:opacity-50">CASH (TUNAI)</button><button onClick={() => handleCheckout('selesai', 'QRIS')} disabled={!cart.length} className="py-3 px-3 bg-blue-600 text-white rounded-xl text-xs font-black disabled:opacity-50">QRIS / TRANSFER</button>{settings.businessType === 'fnb' ? <><button onClick={() => handleCheckout('selesai', 'Shopeefood')} disabled={!cart.length} className="py-2 px-2 bg-orange-50 text-orange-600 border border-orange-300 rounded-xl text-[11px] font-black disabled:opacity-50">ShopeeFood</button><button onClick={() => handleCheckout('selesai', 'Gofood')} disabled={!cart.length} className="py-2 px-2 bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-xl text-[11px] font-black disabled:opacity-50">GoFood</button></> : <button onClick={() => handleCheckout('selesai', 'Debit / Kartu')} disabled={!cart.length} className="col-span-2 py-2 px-3 bg-slate-800 text-white rounded-xl text-xs font-bold disabled:opacity-50">DEBIT / KARTU KREDIT</button>}</div>
         </div>
       </div>
+
+      {showCashModal && <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"><div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-5"><div className="flex items-center justify-between mb-4"><div><h3 className="text-base font-black text-slate-900">Pembayaran Tunai (Cash)</h3><p className="text-[11px] text-slate-500 mt-0.5">Masukkan uang yang diterima dari customer.</p></div><button type="button" onClick={closeCashModal} className="p-2 rounded-lg bg-slate-100 text-slate-500"><X className="w-4 h-4" /></button></div><div className="flex justify-between items-center bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 mb-3"><span className="text-xs font-bold text-slate-500">Total Tagihan</span><span className="text-lg font-black text-slate-900">{formatRp(finalTotal)}</span></div><div className="space-y-3"><div><label className="block text-xs font-bold text-slate-700 mb-1">Uang Diterima (Rp)</label><input ref={cashInputRef} autoFocus type="number" min="0" inputMode="numeric" value={cashReceivedInput} onChange={(e) => setCashReceivedInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && isCashValid) handleConfirmCashPayment(); }} placeholder="Contoh: 50000" className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-black focus:outline-none focus:ring-2 focus:ring-emerald-500" /></div><div className="flex flex-wrap gap-1.5"><button type="button" onClick={() => setCashReceivedInput(String(finalTotal))} className="px-3 py-1.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">Uang Pas ({formatRp(finalTotal)})</button>{[10000, 20000, 50000, 100000].map((denom) => <button key={denom} type="button" onClick={() => setCashReceivedInput(String(denom))} className="px-3 py-1.5 rounded-full text-[11px] font-black bg-slate-100 text-slate-700 border border-slate-200">{formatRp(denom)}</button>)}</div><div className={`rounded-xl px-3.5 py-3 border ${!hasCashInput ? 'bg-slate-50 border-slate-200' : cashChange >= 0 ? 'bg-emerald-50 border-emerald-300' : 'bg-red-50 border-red-300'}`}><div className="flex justify-between items-center"><span className="text-xs font-bold text-slate-500">Kembalian</span><span className={`text-xl font-black ${!hasCashInput ? 'text-slate-400' : cashChange >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{hasCashInput ? formatRp(cashChange) : formatRp(0)}</span></div>{hasCashInput && cashChange < 0 && <p className="text-[11px] font-bold text-red-600 mt-1">Uang kurang {formatRp(-cashChange)} — tambahkan uang diterima.</p>}</div></div><div className="flex gap-2 mt-5"><button type="button" onClick={closeCashModal} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-black">Batal</button><button type="button" onClick={handleConfirmCashPayment} disabled={!isCashValid} className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black disabled:opacity-50">Konfirmasi Bayar</button></div></div></div>}
 
       {showAdditionalCharge && <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"><div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-5"><div className="flex items-center justify-between mb-4"><div><h3 className="text-base font-black text-slate-900">Tambah Biaya Tambahan</h3><p className="text-[11px] text-slate-500 mt-0.5">Untuk upsize, topping, add-on, atau biaya lain.</p></div><button type="button" onClick={() => setShowAdditionalCharge(false)} className="p-2 rounded-lg bg-slate-100 text-slate-500"><X className="w-4 h-4" /></button></div><div className="space-y-3"><div><label className="block text-xs font-bold text-slate-700 mb-1">Keterangan</label><input autoFocus type="text" value={chargeDescription} onChange={(e) => setChargeDescription(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addAdditionalCharge(); }} placeholder="Contoh: Topping Coklat" className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" /></div><div><label className="block text-xs font-bold text-slate-700 mb-1">Nominal (Rp)</label><input type="number" min="1" value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addAdditionalCharge(); }} placeholder="3000" className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" /></div></div><div className="flex gap-2 mt-5"><button type="button" onClick={() => setShowAdditionalCharge(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-black">Batal</button><button type="button" onClick={addAdditionalCharge} className="flex-1 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-black">Tambahkan Biaya</button></div></div></div>}
     </div>
