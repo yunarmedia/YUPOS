@@ -30,6 +30,8 @@ export interface ProductItem {
   reqStaffRole: string;
   available: boolean;
   stock?: number;
+  /** Harga modal (cost price) per unit. Opsional — produk lama tanpa modal tetap tampil normal. */
+  costPrice?: number;
   sku?: string;
   deleted?: boolean;
   businessType?: BusinessType;

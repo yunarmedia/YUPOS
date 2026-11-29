@@ -16,7 +16,7 @@ import {
   Search,
   ShoppingBag
 } from 'lucide-react';
-import { Order, Expense, StoreSettings } from '../types';
+import { Order, Expense, ProductItem, StoreSettings } from '../types';
 import {
   filterOrdersByDate,
   filterExpensesByDate,
@@ -34,6 +34,8 @@ import { aggregateItemSales } from '../services/itemSalesService';
 interface ExtractDataViewProps {
   orders: Order[];
   expenses: Expense[];
+  /** Katalog produk saat ini — dipakai untuk modal & sisa stok di tab Item Terjual. */
+  products?: ProductItem[];
   settings: StoreSettings;
   onShowToast: (msg: string, type: 'success' | 'error' | 'info' | 'warning') => void;
 }
@@ -43,6 +45,7 @@ type ExtractTab = 'income' | 'expenses' | 'bodycloud' | 'treatment' | 'itemsales
 export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
   orders,
   expenses,
+  products,
   settings,
   onShowToast,
 }) => {
@@ -153,14 +156,16 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
 
   // Item Terjual computations (per menu/item, hanya order selesai)
   const itemSalesData = useMemo(() => {
-    return aggregateItemSales(filteredOrders);
-  }, [filteredOrders]);
+    return aggregateItemSales(filteredOrders, products);
+  }, [filteredOrders, products]);
 
   const itemSalesStats = useMemo(() => {
     return {
       totalQty: itemSalesData.reduce((sum, r) => sum + r.qty, 0),
       distinctCount: itemSalesData.length,
       totalRevenue: itemSalesData.reduce((sum, r) => sum + r.totalRevenue, 0),
+      totalCost: itemSalesData.reduce((sum, r) => sum + (r.totalCost || 0), 0),
+      hasCost: itemSalesData.some((r) => r.totalCost !== undefined),
     };
   }, [itemSalesData]);
 
@@ -221,7 +226,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
 
   const handleExportItemSales = () => {
     try {
-      exportItemSalesSpreadsheet(filteredOrders, filterLabel);
+      exportItemSalesSpreadsheet(filteredOrders, filterLabel, products);
       onShowToast('Spreadsheet Item Terjual berhasil diunduh (.xlsx)!', 'success');
     } catch (e) {
       console.error(e);
@@ -231,7 +236,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
 
   const handleExportMaster = () => {
     try {
-      exportMasterSpreadsheet(filteredOrders, filteredExpenses, filterLabel, settings.businessType);
+      exportMasterSpreadsheet(filteredOrders, filteredExpenses, filterLabel, settings.businessType, products);
       onShowToast(settings.businessType === 'fnb' ? 'Rekap FnB 3-Sheet Excel berhasil diunduh (.xlsx)!' : 'Rekap Lengkap 5-Sheet Excel berhasil diunduh (.xlsx)!', 'success');
     } catch (e) {
       console.error(e);
@@ -1016,7 +1021,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
       {activeExtractTab === 'itemsales' && (
         <div className="space-y-4 animate-in fade-in">
           {/* Summary Row */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
               <p className="text-[11px] font-bold text-slate-500">Total Qty Terjual</p>
               <h3 className="text-base sm:text-lg font-black text-emerald-600 mt-1">
@@ -1033,6 +1038,14 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               <p className="text-[11px] font-bold text-slate-500">Total Omzet Item</p>
               <h3 className="text-base sm:text-lg font-black text-blue-600 mt-1">
                 Rp {itemSalesStats.totalRevenue.toLocaleString('id-ID')}
+              </h3>
+            </div>
+            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+              <p className="text-[11px] font-bold text-slate-500">Total Modal Item</p>
+              <h3 className="text-base sm:text-lg font-black text-amber-600 mt-1">
+                {itemSalesStats.hasCost
+                  ? `Rp ${itemSalesStats.totalCost.toLocaleString('id-ID')}`
+                  : '-'}
               </h3>
             </div>
           </div>
@@ -1090,12 +1103,14 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                     <th className="py-3 px-4 text-center">Qty Terjual</th>
                     <th className="py-3 px-4 text-right">Total</th>
                     <th className="py-3 px-4 text-center">Jumlah Transaksi</th>
+                    <th className="py-3 px-4 text-right">Modal Satuan</th>
+                    <th className="py-3 px-4 text-center">Sisa Stok</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
                   {filteredItemSales.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400">
+                      <td colSpan={8} className="py-8 text-center text-slate-400">
                         {itemSalesData.length === 0
                           ? 'Tidak ada item terjual pada rentang tanggal ini.'
                           : 'Tidak ada menu/item yang cocok dengan pencarian.'}
@@ -1119,6 +1134,14 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                         </td>
                         <td className="py-2.5 px-4 text-center font-bold text-slate-700">
                           {r.orderCount} Trx
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-slate-600">
+                          {r.costPrice !== undefined
+                            ? `Rp ${r.costPrice.toLocaleString('id-ID')}`
+                            : '-'}
+                        </td>
+                        <td className="py-2.5 px-4 text-center font-bold text-slate-700">
+                          {r.remainingStock !== undefined ? r.remainingStock : '-'}
                         </td>
                       </tr>
                     ))

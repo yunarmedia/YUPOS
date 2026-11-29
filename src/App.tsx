@@ -64,6 +64,10 @@ import { Toast, ToastMessage } from './components/Toast';
 import { Menu, Lock, Eye, EyeOff } from 'lucide-react';
 import { AppSplash } from './components/AppSplash';
 import { playPaymentSound, speakPayment } from './services/audioService';
+import {
+  computeStockAdjustments,
+  applyStockAdjustments,
+} from './services/stockService';
 
 // Time range checker for customizable shift hours
 function isTimeWithinRange(currentTimeStr: string, startStr: string, endStr: string): boolean {
@@ -570,6 +574,29 @@ export default function App() {
     setOrders(updated);
     }
 
+    // Stok: hanya transaksi selesai yang mengurangi stok (pending tidak).
+    // Edit order hanya menghitung selisih qty, jadi stok tidak berkurang
+    // dua kali; edit selesai -> pending mengembalikan stok. Dipanggil
+    // SETELAH order berhasil tersimpan, supaya stok tidak berubah bila
+    // penyimpanan order gagal. Bila sinkronisasi stok ke cloud gagal,
+    // order tetap tersimpan (order adalah sumber kebenaran) dan kasir
+    // diberi peringatan — stok bisa diperbaiki manual di Produk & Jasa.
+    const prevOrderForStock = editingOrder ?? null;
+    const stockAdjustments = computeStockAdjustments(
+      prevOrderForStock,
+      savedOrder.items,
+      savedOrder.status,
+    );
+    const updatedProducts = applyStockAdjustments(products, stockAdjustments);
+    if (updatedProducts !== products) {
+      const stockPersisted = await syncProductsToFirebase(updatedProducts, currentMId, currentBType);
+      if (!stockPersisted) {
+        showToast('Transaksi tersimpan, tetapi stok gagal diperbarui ke cloud. Periksa stok di Produk & Jasa.', 'warning');
+      } else {
+        setProducts(updatedProducts);
+      }
+    }
+
     // F&B transactions use only the typed customer name and never persist customer/membership data.
     if (currentBType !== 'fnb' && customerDetails && customerDetails.name && customerDetails.phone) {
       const updatedCustomers = await recordCustomerVisit(
@@ -886,10 +913,26 @@ export default function App() {
     if (!currentMId) return;
     const currentBType = settings.businessType;
 
+    const orderToCancel = orders.find((o) => o.id === orderId);
     const updated = orders.map((o) => (o.id === orderId ? { ...o, status: 'batal' as const } : o));
     const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType);
     if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
     setOrders(updated);
+    // Bila order yang dibatalkan tadinya selesai (stoknya sudah berkurang),
+    // kembalikan stok sejumlah qty yang dulu terjual. Order pending/batal
+    // tidak pernah mengurangi stok, jadi tidak ada yang dikembalikan.
+    if (orderToCancel) {
+      const stockAdjustments = computeStockAdjustments(orderToCancel, orderToCancel.items, 'batal');
+      const updatedProducts = applyStockAdjustments(products, stockAdjustments);
+      if (updatedProducts !== products) {
+        const stockPersisted = await syncProductsToFirebase(updatedProducts, currentMId, currentBType);
+        if (!stockPersisted) {
+          showToast('Pesanan dibatalkan, tetapi stok gagal dikembalikan ke cloud. Periksa stok di Produk & Jasa.', 'warning');
+        } else {
+          setProducts(updatedProducts);
+        }
+      }
+    }
     showToast('Status pesanan dibatalkan.', 'warning');
   };
 
@@ -898,10 +941,25 @@ export default function App() {
     if (!currentMId) return;
     const currentBType = settings.businessType;
 
+    const orderToDelete = orders.find((o) => o.id === orderId);
     const updated = orders.filter((o) => o.id !== orderId);
     const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType);
     if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
     setOrders(updated);
+    // Hapus permanen order selesai = penjualan dianggap tidak pernah terjadi,
+    // jadi stok dikembalikan seperti saat pembatalan.
+    if (orderToDelete) {
+      const stockAdjustments = computeStockAdjustments(orderToDelete, orderToDelete.items, 'batal');
+      const updatedProducts = applyStockAdjustments(products, stockAdjustments);
+      if (updatedProducts !== products) {
+        const stockPersisted = await syncProductsToFirebase(updatedProducts, currentMId, currentBType);
+        if (!stockPersisted) {
+          showToast('Pesanan dihapus, tetapi stok gagal dikembalikan ke cloud. Periksa stok di Produk & Jasa.', 'warning');
+        } else {
+          setProducts(updatedProducts);
+        }
+      }
+    }
     showToast('Pesanan dihapus secara permanen.', 'info');
   };
 
@@ -1029,6 +1087,7 @@ export default function App() {
           <RevenueView
             orders={orders}
             expenses={expenses}
+            products={products}
             pettyCash={pettyCash}
             onSavePettyCash={handleSavePettyCash}
             settings={settings}
@@ -1041,6 +1100,7 @@ export default function App() {
           <ExtractDataView
             orders={orders}
             expenses={expenses}
+            products={products}
             settings={settings}
             onShowToast={showToast}
           />

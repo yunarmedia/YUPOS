@@ -15,12 +15,14 @@ import {
   Wallet,
   Layers
 } from 'lucide-react';
-import { Order, Expense, StoreSettings } from '../types';
+import { Order, Expense, ProductItem, StoreSettings } from '../types';
 import { aggregateItemSales, buildItemSalesText } from '../services/itemSalesService';
 
 interface RevenueViewProps {
   orders: Order[];
   expenses: Expense[];
+  /** Katalog produk saat ini — dipakai untuk modal & sisa stok di tabel item terjual. */
+  products?: ProductItem[];
   pettyCash: number;
   onSavePettyCash: (val: number) => void;
   settings: StoreSettings;
@@ -31,6 +33,7 @@ interface RevenueViewProps {
 export const RevenueView: React.FC<RevenueViewProps> = ({
   orders,
   expenses,
+  products,
   pettyCash,
   onSavePettyCash,
   settings,
@@ -138,13 +141,16 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
     () =>
       aggregateItemSales(
         orders.filter((o) => o.date === selectedDate || o.date === targetDateFormatted),
+        products,
       ),
-    [orders, selectedDate, targetDateFormatted],
+    [orders, selectedDate, targetDateFormatted, products],
   );
   const itemSalesTotals = useMemo(
     () => ({
       totalQty: itemSales.reduce((sum, r) => sum + r.qty, 0),
       totalRevenue: itemSales.reduce((sum, r) => sum + r.totalRevenue, 0),
+      totalCost: itemSales.reduce((sum, r) => sum + (r.totalCost || 0), 0),
+      hasCost: itemSales.some((r) => r.totalCost !== undefined),
     }),
     [itemSales],
   );
@@ -246,15 +252,25 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
       ['LAPORAN ITEM TERJUAL', settings.storeName],
       ['Tanggal', targetDateFormatted || selectedDate],
       [],
-      ['Menu/Item', 'Kategori', 'Harga Satuan', 'Qty Terjual', 'Total', 'Jumlah Transaksi'],
+      ['Menu/Item', 'Kategori', 'Harga Satuan', 'Qty Terjual', 'Total', 'Jumlah Transaksi', 'Modal Satuan', 'Total Modal', 'Sisa Stok'],
     ];
 
     itemSales.forEach((r) => {
-      itemSalesData.push([r.name, r.category, r.price, r.qty, r.totalRevenue, r.orderCount]);
+      itemSalesData.push([
+        r.name,
+        r.category,
+        r.price,
+        r.qty,
+        r.totalRevenue,
+        r.orderCount,
+        r.costPrice !== undefined ? r.costPrice : '-',
+        r.totalCost !== undefined ? r.totalCost : '-',
+        r.remainingStock !== undefined ? r.remainingStock : '-',
+      ]);
     });
 
     itemSalesData.push([]);
-    itemSalesData.push(['TOTAL ITEM TERJUAL', '', '', itemSalesTotals.totalQty, itemSalesTotals.totalRevenue, '']);
+    itemSalesData.push(['TOTAL ITEM TERJUAL', '', '', itemSalesTotals.totalQty, itemSalesTotals.totalRevenue, '', '', itemSalesTotals.hasCost ? itemSalesTotals.totalCost : '-', '']);
     itemSalesData.push(['JUMLAH MENU/ITEM BERBEDA', itemSales.length]);
 
     const wsItemSales = XLSX.utils.aoa_to_sheet(itemSalesData);
@@ -556,6 +572,8 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
                   <th className="py-2.5 px-3 text-right">Harga</th>
                   <th className="py-2.5 px-3 text-center">Qty Terjual</th>
                   <th className="py-2.5 px-3 text-right">Total</th>
+                  <th className="py-2.5 px-3 text-right">Modal</th>
+                  <th className="py-2.5 px-3 text-center">Sisa Stok</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -566,6 +584,12 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
                     <td className="py-2.5 px-3 text-right text-slate-600">{formatRp(r.price)}</td>
                     <td className="py-2.5 px-3 text-center font-black text-emerald-700">{r.qty}</td>
                     <td className="py-2.5 px-3 text-right font-black text-slate-900">{formatRp(r.totalRevenue)}</td>
+                    <td className="py-2.5 px-3 text-right text-slate-600">
+                      {r.costPrice !== undefined ? formatRp(r.costPrice) : '-'}
+                    </td>
+                    <td className="py-2.5 px-3 text-center font-bold text-slate-700">
+                      {r.remainingStock !== undefined ? r.remainingStock : '-'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -574,6 +598,10 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
                   <td className="py-2.5 px-3" colSpan={3}>Total ({itemSales.length} menu/item)</td>
                   <td className="py-2.5 px-3 text-center text-emerald-700">{itemSalesTotals.totalQty}</td>
                   <td className="py-2.5 px-3 text-right">{formatRp(itemSalesTotals.totalRevenue)}</td>
+                  <td className="py-2.5 px-3 text-right">
+                    {itemSalesTotals.hasCost ? formatRp(itemSalesTotals.totalCost) : '-'}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">-</td>
                 </tr>
               </tfoot>
             </table>
@@ -581,6 +609,8 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
         )}
         <p className="text-[10px] text-slate-400 font-semibold mt-2">
           Total item dihitung dari harga satuan x qty (omzet kotor, tanpa alokasi diskon/PPN).
+          Modal diambil dari harga modal produk saat terjual (tampil '-' bila belum diisi);
+          sisa stok hanya untuk barang yang stoknya tercatat ('-' untuk jasa).
         </p>
       </div>
 
