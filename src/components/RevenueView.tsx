@@ -1,22 +1,23 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { 
-  Calendar, 
-  Coins, 
-  Copy, 
-  FileSpreadsheet, 
-  Share2, 
-  Sun, 
-  Moon, 
-  DollarSign, 
-  TrendingUp, 
+import {
+  Calendar,
+  Coins,
+  Copy,
+  FileSpreadsheet,
+  Share2,
+  Sun,
+  Moon,
+  DollarSign,
+  TrendingUp,
   Receipt,
   CheckCircle2,
   Wallet,
-  Layers
+  Layers,
+  Lock
 } from 'lucide-react';
 import { Order, Expense, ProductItem, StoreSettings } from '../types';
-import { aggregateItemSales, buildItemSalesText } from '../services/itemSalesService';
+import { aggregateItemSales } from '../services/itemSalesService';
 
 interface RevenueViewProps {
   orders: Order[];
@@ -145,6 +146,31 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
       ),
     [orders, selectedDate, targetDateFormatted, products],
   );
+  // Laporan item terjual di halaman ini bisa dikunci dengan PIN yang diatur
+  // di Portal Otoritas (PIN Laporan Penjualan per Item). Bila PIN kosong,
+  // laporan tampil biasa seperti sebelumnya. Bila PIN diisi, tabel tampil
+  // blur sampai PIN dimasukkan; kunci berlaku per tanggal yang dipilih.
+  const itemSalesPin = String(settings.portalPins?.itemSalesPin || '').trim();
+  const [itemSalesUnlockedDate, setItemSalesUnlockedDate] = useState<string | null>(null);
+  const [showItemSalesPinModal, setShowItemSalesPinModal] = useState(false);
+  const [itemSalesPinInput, setItemSalesPinInput] = useState('');
+  const [itemSalesPinError, setItemSalesPinError] = useState<string | null>(null);
+  const isItemSalesLocked = itemSalesPin !== '' && itemSalesUnlockedDate !== selectedDate;
+  useEffect(() => { setItemSalesUnlockedDate(null); }, [itemSalesPin]);
+
+  const handleVerifyItemSalesPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (itemSalesPinInput === itemSalesPin) {
+      setItemSalesUnlockedDate(selectedDate);
+      setShowItemSalesPinModal(false);
+      setItemSalesPinInput('');
+      setItemSalesPinError(null);
+      onShowToast('Laporan item terjual dibuka!', 'success');
+    } else {
+      setItemSalesPinError('PIN / Sandi salah.');
+    }
+  };
+
   const itemSalesTotals = useMemo(
     () => ({
       totalQty: itemSales.reduce((sum, r) => sum + r.qty, 0),
@@ -195,9 +221,6 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
     report += `TOTAL KELUAR: ${formatReportRp(stats.totalExpenses)}\n`;
     report += `_________________________\n`;
     report += `SISA CASH (FISIK LACI): ${formatReportRp(stats.physicalCashRemaining)}\n\n`;
-    report += `__________________________\n`;
-    report += `*ITEM TERJUAL HARI INI*\n`;
-    report += `${buildItemSalesText(itemSales, formatReportRp)}\n\n`;
     report += `*(${formatReportRp(stats.physicalCashRemaining)})*`;
 
     return report;
@@ -549,15 +572,23 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               {targetDateFormatted || selectedDate}
             </span>
           </h4>
-          <div className="flex gap-2 text-[11px] font-bold">
-            <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg border border-emerald-200">
-              Total: {itemSalesTotals.totalQty} item terjual
+          {isItemSalesLocked ? (
+            <span className="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-lg border border-amber-200 text-[11px] font-bold flex items-center gap-1">
+              <Lock className="w-3.5 h-3.5" /> Terkunci
             </span>
-            <span className="px-2.5 py-1 bg-slate-50 text-slate-700 rounded-lg border border-slate-200">
-              Omzet item: {formatRp(itemSalesTotals.totalRevenue)}
-            </span>
-          </div>
+          ) : (
+            <div className="flex gap-2 text-[11px] font-bold">
+              <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg border border-emerald-200">
+                Total: {itemSalesTotals.totalQty} item terjual
+              </span>
+              <span className="px-2.5 py-1 bg-slate-50 text-slate-700 rounded-lg border border-slate-200">
+                Omzet item: {formatRp(itemSalesTotals.totalRevenue)}
+              </span>
+            </div>
+          )}
         </div>
+        <div className="relative">
+          <div className={isItemSalesLocked ? 'blur-md select-none pointer-events-none' : ''} aria-hidden={isItemSalesLocked}>
         {itemSales.length === 0 ? (
           <p className="text-xs text-slate-400 py-4 text-center font-semibold">
             Belum ada item terjual pada tanggal ini.
@@ -612,7 +643,65 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
           Modal diambil dari harga modal produk saat terjual (tampil '-' bila belum diisi);
           sisa stok hanya untuk barang yang stoknya tercatat ('-' untuk jasa).
         </p>
+          </div>
+          {isItemSalesLocked && (
+            <button
+              type="button"
+              onClick={() => { setItemSalesPinInput(''); setItemSalesPinError(null); setShowItemSalesPinModal(true); }}
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/50 rounded-xl cursor-pointer"
+            >
+              <span className="p-3 bg-amber-500/10 text-amber-600 rounded-2xl border border-amber-500/20">
+                <Lock className="w-6 h-6" />
+              </span>
+              <span className="text-sm font-black text-slate-900">Laporan Penjualan per Item Terkunci</span>
+              <span className="text-xs font-semibold text-slate-500">Klik untuk membuka dengan PIN</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Modal PIN Laporan Penjualan per Item */}
+      {showItemSalesPinModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setShowItemSalesPinModal(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-1">
+              <span className="p-2.5 bg-amber-500/10 text-amber-600 rounded-xl border border-amber-500/20">
+                <Lock className="w-5 h-5" />
+              </span>
+              <h3 className="font-black text-slate-900">Laporan Item Terjual Terkunci</h3>
+            </div>
+            <p className="text-xs text-slate-500 font-semibold mb-4">
+              Masukkan PIN Laporan Penjualan per Item yang diatur di Portal Otoritas untuk melihat laporan tanggal {targetDateFormatted || selectedDate}.
+            </p>
+            <form onSubmit={handleVerifyItemSalesPin} className="space-y-3">
+              <input
+                type="password"
+                autoFocus
+                value={itemSalesPinInput}
+                onChange={(e) => { setItemSalesPinInput(e.target.value); setItemSalesPinError(null); }}
+                placeholder="Masukkan PIN"
+                className="w-full px-3.5 py-3 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              {itemSalesPinError && <p className="text-xs font-bold text-red-600">{itemSalesPinError}</p>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowItemSalesPinModal(false)}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-black"
+                >
+                  Buka Laporan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* FINAL CASH DRAWER CALCULATION CARD */}
       <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 shadow-xl border border-slate-800 space-y-4">
