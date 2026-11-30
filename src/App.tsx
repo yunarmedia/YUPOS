@@ -303,6 +303,11 @@ export default function App() {
   ]);
 
   // Handle Tab Navigation with PIN protection
+  // Setiap halaman yang diberi PIN di Portal Otoritas harus meminta PIN saat
+  // dibuka. Sebelumnya hanya 5 halaman yang dijaga (admin, expenses,
+  // inventory, staff, settings); 6 halaman lainnya (pos, customers, revenue,
+  // extract, history, printer) langsung terbuka tanpa PIN meski PIN-nya sudah
+  // disimpan di Portal Otoritas.
   const handleSelectTab = (tabId: string) => {
     const openProtectedTab = (targetTab: string, title: string, configuredPin?: string) => {
       const pin = String(configuredPin || '').trim();
@@ -320,28 +325,23 @@ export default function App() {
       setTabPinError(null);
     };
 
-    if (tabId === 'admin') {
-      openProtectedTab('admin', 'Otoritas Admin Kontrol', settings.portalPins?.admin);
-      return;
-    }
+    const protectedTabs: Record<string, { title: string; pinKey: keyof PortalPins }> = {
+      pos: { title: 'Sandi Portal Transaksi / Kasir', pinKey: 'pos' },
+      customers: { title: 'Sandi Portal Data Customer', pinKey: 'customers' },
+      revenue: { title: 'Sandi Portal Omzet & Kas', pinKey: 'revenue' },
+      extract: { title: 'Sandi Portal Ekstrak Data', pinKey: 'extract' },
+      history: { title: 'Sandi Portal Riwayat Transaksi', pinKey: 'history' },
+      expenses: { title: 'Sandi Portal Pengeluaran', pinKey: 'expenses' },
+      inventory: { title: 'Sandi Portal Produk & Jasa', pinKey: 'inventory' },
+      staff: { title: 'Sandi Portal Karyawan & Shift', pinKey: 'staff' },
+      printer: { title: 'Sandi Portal Printer', pinKey: 'printer' },
+      settings: { title: 'Sandi Portal Pengaturan Sistem', pinKey: 'settings' },
+      admin: { title: 'Otoritas Admin Kontrol', pinKey: 'admin' },
+    };
 
-    if (tabId === 'expenses') {
-      openProtectedTab('expenses', 'Sandi Portal Pengeluaran', settings.portalPins?.expenses);
-      return;
-    }
-
-    if (tabId === 'inventory') {
-      openProtectedTab('inventory', 'Sandi Portal Produk & Jasa', settings.portalPins?.inventory);
-      return;
-    }
-
-    if (tabId === 'staff') {
-      openProtectedTab('staff', 'Sandi Portal Karyawan & Shift', settings.portalPins?.staff);
-      return;
-    }
-
-    if (tabId === 'settings') {
-      openProtectedTab('settings', 'Sandi Portal Pengaturan Sistem', settings.portalPins?.settings);
+    const protectedTab = protectedTabs[tabId];
+    if (protectedTab) {
+      openProtectedTab(tabId, protectedTab.title, settings.portalPins?.[protectedTab.pinKey]);
       return;
     }
 
@@ -904,7 +904,9 @@ export default function App() {
   const handleEditPendingOrder = (order: Order) => {
     setEditingOrder(order);
     setCart([...order.items]);
-    setActiveTab('pos');
+    // Lewat handleSelectTab agar PIN Portal Transaksi / Kasir tetap diminta
+    // bila halaman Kasir dikunci; pesanan tetap termuat di keranjang.
+    handleSelectTab('pos');
     showToast(`Memuat pesanan #${order.id} ke keranjang kasir.`, 'info');
   };
 
