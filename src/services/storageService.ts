@@ -11,7 +11,7 @@ export const defaultSettings: StoreSettings = {
     historyDeletePin: '', historyEditPin: '', historyCancelPin: '',
     productEditPin: '', productDeletePin: '', customerEditPin: '',
     customerDeletePin: '', expenseEditPin: '', expenseDeletePin: '',
-    customPaymentPin: '',
+    customPaymentPin: '', itemSalesPin: '',
   },
   btAutoPrint: false, ppnEnabled: false, ppnRate: 11, categories: [], staffRoles: [], staffList: {},
 };

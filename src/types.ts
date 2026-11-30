@@ -162,6 +162,8 @@ export interface PortalPins {
   expenseEditPin?: string;
   expenseDeletePin?: string;
   customPaymentPin?: string;
+  /** PIN untuk membuka laporan penjualan per item di halaman Omzet. Kosong = laporan langsung terlihat. */
+  itemSalesPin?: string;
 }
 
 export interface StoreSettings {
