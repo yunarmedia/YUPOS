@@ -30,7 +30,8 @@ import {
   syncProductsToFirebase, 
   syncOrdersToFirebase, 
   syncExpensesToFirebase, 
-  syncPettyCashToFirebase 
+  syncPettyCashToFirebase,
+  flushPendingSyncs
 } from './services/storageService';
 import {
   loadCustomers,
@@ -231,10 +232,21 @@ export default function App() {
       setExpenses(loadMerchantExpenses(currentMId, hydratedSettings.businessType));
       setPettyCash(loadMerchantPettyCash(currentMId, hydratedSettings.businessType));
       setCustomers(hydratedSettings.businessType === 'fnb' ? [] : loadCustomers(currentMId));
+
+      // Kirim ulang sinkronisasi yang sempat gagal (mis. transaksi yang dibuat
+      // saat offline) memakai data lokal terbaru.
+      await flushPendingSyncs(currentMId, hydratedSettings.businessType);
     })();
+
+    // Saat perangkat kembali online, coba ulang sinkronisasi yang tertunda.
+    const handleOnline = () => {
+      void flushPendingSyncs(currentMId, loadMerchantSettings(currentMId).businessType);
+    };
+    window.addEventListener('online', handleOnline);
 
     return () => {
       cancelled = true;
+      window.removeEventListener('online', handleOnline);
     };
   }, [merchant?.uid]);
 

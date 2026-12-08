@@ -101,6 +101,72 @@ function mergeSettings(local: JsonRecord, cloud: JsonRecord, merchantId: string)
 }
 
 /**
+ * Gabungkan daftar lokal dan cloud berdasarkan ID.
+ *
+ * Sebelumnya hydrate bersifat cloud-menang: bila cloud tidak kosong,
+ * daftar lokal langsung ditimpa cloud — transaksi yang dibuat saat
+ * offline (hanya ada di lokal) bisa hilang saat aplikasi dibuka ulang.
+ * Sekarang item yang hanya ada di lokal dipertahankan, item yang hanya
+ * ada di cloud ikut masuk, dan untuk ID yang sama field cloud menjadi
+ * acuan (field lokal yang tidak ada di cloud tetap dipertahankan).
+ * Item tanpa ID dipertahankan apa adanya supaya tidak ada data yang
+ * terbuang diam-diam. `hasLocalOnly` menandakan hasil gabungan memuat
+ * item yang belum ada di cloud, sehingga pemanggil bisa menulisnya
+ * kembali (repair) ke Firestore.
+ */
+export function mergeCloudList(
+  local: unknown[],
+  cloud: unknown[] | null,
+): { value: unknown[] | null; hasLocalOnly: boolean } {
+  const localList = Array.isArray(local) ? local : [];
+  const cloudList = Array.isArray(cloud) ? cloud : null;
+
+  if (!cloudList) {
+    return { value: localList.length ? localList : null, hasLocalOnly: localList.length > 0 };
+  }
+  if (cloudList.length === 0 && localList.length > 0) {
+    return { value: localList, hasLocalOnly: true };
+  }
+
+  const idOf = (item: unknown): string | null => {
+    if (!item || typeof item !== 'object') return null;
+    const raw = (item as { id?: unknown }).id;
+    if (raw === undefined || raw === null) return null;
+    const text = String(raw).trim();
+    return text ? text : null;
+  };
+
+  const byId = new Map<string, unknown>();
+  for (const item of cloudList) {
+    const id = idOf(item);
+    if (id) byId.set(id, item);
+  }
+
+  const merged: unknown[] = [...cloudList];
+  let hasLocalOnly = false;
+
+  for (const item of localList) {
+    const id = idOf(item);
+    if (!id) {
+      merged.push(item);
+      hasLocalOnly = true;
+      continue;
+    }
+    const existing = byId.get(id);
+    if (!existing) {
+      byId.set(id, item);
+      merged.push(item);
+      hasLocalOnly = true;
+    } else if (item && typeof item === 'object' && existing && typeof existing === 'object') {
+      const index = merged.indexOf(existing);
+      if (index >= 0) merged[index] = { ...item, ...existing };
+    }
+  }
+
+  return { value: merged.length ? merged : null, hasLocalOnly };
+}
+
+/**
  * Restore merchant data from Firestore while also repairing Firestore from a
  * richer merchant-local cache. This is deliberately bidirectional because old
  * YUPOS builds could leave a partially initialized/default cloud document.
@@ -202,11 +268,10 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
       const local = readLocal<T[]>(localKey, []);
       const cloud = Array.isArray(cloudValue) ? (cloudValue as T[]) : null;
 
-      if (!cloud || (cloud.length === 0 && local.length > 0)) {
-        return { value: local.length ? local : null, repair: local.length > 0 };
-      }
-
-      return { value: cloud, repair: false };
+      // Gabung, bukan timpa: item lokal yang belum naik ke cloud (mis. dibuat
+      // saat offline) harus dipertahankan, lalu ditulis kembali ke Firestore.
+      const merged = mergeCloudList(local as unknown[], cloud as unknown[] | null);
+      return { value: (merged.value as T[] | null) ?? null, repair: merged.hasLocalOnly };
     };
 
     const productsKey = `yupos_${merchantId}_${businessType}_products`;
