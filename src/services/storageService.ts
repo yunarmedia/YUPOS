@@ -1,6 +1,8 @@
 import { doc, getDoc, getDocFromServer, setDoc } from 'firebase/firestore';
 import { Order, Expense, ProductItem, StoreSettings, BusinessType } from '../types';
 import { auth, db } from '../config/firebase';
+import { loadCustomers, syncCustomersToFirebase } from './customerService';
+import { clearPendingSync, markPendingSync, readPendingSyncs } from './pendingSync';
 
 export const defaultSettings: StoreSettings = {
   businessType: 'custom', customBusinessTypeName: '', storeName: '', storeAddress: '', storePhone: '', footer: '', logoBase64: '',
@@ -216,6 +218,7 @@ export function syncConfigToFirebase(
       } catch (writeError) {
         console.error('Firebase settings write failed:', writeError);
         reportSettingsSyncFailure(onError, writeError, 'write');
+        markPendingSync(merchantId, 'settings');
         return false;
       }
 
@@ -250,6 +253,7 @@ export function syncConfigToFirebase(
         if (!transient) {
           console.error('Firebase settings server verification failed:', verifyError);
           reportSettingsSyncFailure(onError, verifyError, 'verify');
+          markPendingSync(merchantId, 'settings');
           return false;
         }
 
@@ -260,10 +264,12 @@ export function syncConfigToFirebase(
 
       saveMerchantSettings(id, clean, true);
       writeSettingsMeta(id, updatedAt);
+      clearPendingSync(id, 'settings');
       return true;
     } catch (err) {
       console.error('Firebase config sync failed:', err);
       reportSettingsSyncFailure(onError, err, 'auth');
+      markPendingSync(merchantId, 'settings');
       return false;
     }
   });
@@ -280,9 +286,11 @@ export function syncProductsToFirebase(products: ProductItem[], merchantId: stri
         { merge: true },
       );
       saveMerchantProducts(id, businessType, clean, true);
+      clearPendingSync(id, 'products');
       return true;
     } catch (err) {
       console.error('Firebase products sync failed:', err);
+      markPendingSync(merchantId, 'products');
       return false;
     }
   });
@@ -299,9 +307,11 @@ export function syncOrdersToFirebase(orders: Order[], merchantId: string = '', b
         { merge: true },
       );
       saveMerchantOrders(id, businessType, normalized, true);
+      clearPendingSync(id, 'orders');
       return true;
     } catch (err) {
       console.error('Firebase orders sync failed:', err);
+      markPendingSync(merchantId, 'orders');
       return false;
     }
   });
@@ -318,9 +328,11 @@ export function syncExpensesToFirebase(expenses: Expense[], merchantId: string =
         { merge: true },
       );
       saveMerchantExpenses(id, businessType, clean, true);
+      clearPendingSync(id, 'expenses');
       return true;
     } catch (err) {
       console.error('Firebase expenses sync failed:', err);
+      markPendingSync(merchantId, 'expenses');
       return false;
     }
   });
@@ -337,10 +349,55 @@ export function syncPettyCashToFirebase(amount: number, merchantId: string = '',
         { merge: true },
       );
       saveMerchantPettyCash(id, businessType, cleanAmount, true);
+      clearPendingSync(id, 'pettyCash');
       return true;
     } catch (err) {
       console.error('Firebase petty cash sync failed:', err);
+      markPendingSync(merchantId, 'pettyCash');
       return false;
     }
   });
+}
+
+/**
+ * Coba ulang semua sinkronisasi yang sebelumnya gagal (mis. saat offline).
+ *
+ * Dipanggil saat aplikasi dibuka setelah hydrate dan saat browser kembali
+ * online. Setiap koleksi dikirim ulang dari data lokal terbaru memakai
+ * fungsi sync yang sama — penulisannya memakai setDoc whole-list dengan
+ * dedupe/normalisasi ID, jadi retry bersifat idempotent dan tidak
+ * menduplikasi data. Bila perangkat masih offline, tidak ada yang
+ * dilakukan dan penanda tetap tersimpan untuk percobaan berikutnya.
+ * Mengembalikan true hanya bila tidak ada lagi penanda yang tersisa.
+ */
+export async function flushPendingSyncs(merchantId: string, businessType: BusinessType): Promise<boolean> {
+  const id = String(merchantId || '').trim();
+  if (!id || id === 'default' || id === 'merchant_default') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+
+  const pending = readPendingSyncs(id);
+  if (pending.length === 0) return true;
+
+  const results = await Promise.allSettled(
+    pending.map(async (kind) => {
+      switch (kind) {
+        case 'settings':
+          return syncConfigToFirebase(loadMerchantSettings(id), id);
+        case 'products':
+          return syncProductsToFirebase(loadMerchantProducts(id, businessType), id, businessType);
+        case 'orders':
+          return syncOrdersToFirebase(loadMerchantOrders(id, businessType), id, businessType);
+        case 'expenses':
+          return syncExpensesToFirebase(loadMerchantExpenses(id, businessType), id, businessType);
+        case 'pettyCash':
+          return syncPettyCashToFirebase(loadMerchantPettyCash(id, businessType), id, businessType);
+        case 'customers':
+          return syncCustomersToFirebase(id, loadCustomers(id));
+        default:
+          return true;
+      }
+    }),
+  );
+
+  return results.every((result) => result.status === 'fulfilled' && result.value === true);
 }

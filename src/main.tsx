@@ -6,6 +6,7 @@ import { AuthBootstrap } from './components/AuthBootstrap';
 import { UpdateNotice } from './components/UpdateNotice';
 import { auth } from './config/firebase';
 import { hydrateMerchantDataFromFirebase } from './services/merchantCloudHydration';
+import { flushPendingSyncs, loadMerchantSettings } from './services/storageService';
 import './customPaymentEnhancer';
 import './index.css';
 import './premium-ui.css';
@@ -136,7 +137,13 @@ async function bootstrapYupos() {
       unsubscribe = onAuthStateChanged(auth, async (user) => {
         if (settled) return;
         settled = true;
-        if (user?.uid) await hydrateMerchantDataFromFirebase(user.uid);
+        if (user?.uid) {
+          await hydrateMerchantDataFromFirebase(user.uid);
+          // Kirim ulang sinkronisasi yang sempat gagal (mis. transaksi yang
+          // dibuat saat offline) sebelum aplikasi ditampilkan.
+          const businessType = loadMerchantSettings(user.uid).businessType;
+          await flushPendingSyncs(user.uid, businessType);
+        }
         resolve();
       });
     });
