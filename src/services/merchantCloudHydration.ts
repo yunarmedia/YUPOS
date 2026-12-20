@@ -1,5 +1,8 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import { BusinessType, Order } from '../types';
+import { readOrdersFromFirestore, writeOrderChunks } from './storageService';
+import { markPendingSync } from './pendingSync';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -256,9 +259,11 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
     writeLocal(`yupos_${merchantId}_settings`, mergedSettings);
     writeLocal('yupos_settings', mergedSettings);
 
-    const [productsSnap, ordersSnap, expensesSnap, pettyCashSnap, customersSnap] = await Promise.all([
+    const [productsSnap, cloudOrders, expensesSnap, pettyCashSnap, customersSnap] = await Promise.all([
       getDoc(doc(db, 'yupos_catalog', merchantId, businessType, 'products')),
-      getDoc(doc(db, 'yupos_transactions', merchantId, businessType, 'orders')),
+      // Orders dibaca dari dokumen legacy + chunk per bulan yang digabung;
+      // dokumen tunggal lama berhenti terupdate begitu melewati 1 MiB.
+      readOrdersFromFirestore(merchantId, businessType as BusinessType),
       getDoc(doc(db, 'yupos_finances', merchantId, businessType, 'expenses')),
       getDoc(doc(db, 'yupos_finances', merchantId, businessType, 'pettyCash')),
       getDoc(doc(db, 'yupos_crm', merchantId, 'customers', 'data')),
@@ -280,7 +285,7 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
     const customersKey = `yupos_${merchantId}_customers`;
 
     const products = chooseList<unknown>(productsKey, productsSnap.exists() ? productsSnap.data()?.items : null);
-    const orders = chooseList<unknown>(ordersKey, ordersSnap.exists() ? ordersSnap.data()?.list : null);
+    const orders = chooseList<unknown>(ordersKey, cloudOrders);
     const expenses = chooseList<unknown>(expensesKey, expensesSnap.exists() ? expensesSnap.data()?.list : null);
     const customers = chooseList<unknown>(customersKey, customersSnap.exists() ? customersSnap.data()?.list : null);
 
@@ -298,11 +303,11 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
     if (orders.value) {
       writeLocal(ordersKey, orders.value);
       if (orders.repair) {
-        await setDoc(
-          doc(db, 'yupos_transactions', merchantId, businessType, 'orders'),
-          { list: orders.value, merchantId, businessType, updatedAt: Date.now() },
-          { merge: true },
-        );
+        // Tulis kembali sebagai chunk per bulan (sekalian migrasi data
+        // lokal yang belum pernah sampai ke cloud), lalu tandai pending
+        // agar flush berikutnya memverifikasi pengakuan server.
+        await writeOrderChunks(merchantId, businessType as BusinessType, orders.value as Order[], { force: true });
+        markPendingSync(merchantId, 'orders');
       }
     }
 

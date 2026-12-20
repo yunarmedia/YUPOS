@@ -549,7 +549,7 @@ export default function App() {
       };
 
       const updated = orders.map((o) => (o.id === editingOrder.id ? savedOrder : o));
-      const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType);
+      const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
     if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
     setOrders(updated);
     } else {
@@ -581,7 +581,7 @@ export default function App() {
       };
 
       const updated = [...orders, savedOrder];
-      const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType);
+      const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
     if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
     setOrders(updated);
     }
@@ -929,7 +929,7 @@ export default function App() {
 
     const orderToCancel = orders.find((o) => o.id === orderId);
     const updated = orders.map((o) => (o.id === orderId ? { ...o, status: 'batal' as const } : o));
-    const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType);
+    const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
     if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
     setOrders(updated);
     // Bila order yang dibatalkan tadinya selesai (stoknya sudah berkurang),
@@ -957,7 +957,7 @@ export default function App() {
 
     const orderToDelete = orders.find((o) => o.id === orderId);
     const updated = orders.filter((o) => o.id !== orderId);
-    const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType);
+    const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
     if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
     setOrders(updated);
     // Hapus permanen order selesai = penjualan dianggap tidak pernah terjadi,

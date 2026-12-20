@@ -1,8 +1,9 @@
-import { doc, getDoc, getDocFromServer, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, getDocs, setDoc, waitForPendingWrites } from 'firebase/firestore';
 import { Order, Expense, ProductItem, StoreSettings, BusinessType } from '../types';
 import { auth, db } from '../config/firebase';
 import { loadCustomers, syncCustomersToFirebase } from './customerService';
 import { clearPendingSync, markPendingSync, readPendingSyncs } from './pendingSync';
+import { buildOrderChunkDocs, hashOrderChunk, isOrderChunkDocId, LEGACY_ORDERS_DOC_ID, mergeOrderLists } from './orderChunks';
 
 export const defaultSettings: StoreSettings = {
   businessType: 'custom', customBusinessTypeName: '', storeName: '', storeAddress: '', storePhone: '', footer: '', logoBase64: '',
@@ -109,18 +110,18 @@ export async function hydrateMerchantDataFromFirebase(merchantId: string, busine
 
     if (cloudSettings) saveMerchantSettings(id, cloudSettings, true);
 
-    const [productsSnap, ordersSnap, expensesSnap, pettyCashSnap] = await Promise.all([
+    const [productsSnap, cloudOrders, expensesSnap, pettyCashSnap] = await Promise.all([
       getDoc(doc(db, 'yupos_catalog', id, resolvedBusinessType, 'products')),
-      getDoc(doc(db, 'yupos_transactions', id, resolvedBusinessType, 'orders')),
+      readOrdersFromFirestore(id, resolvedBusinessType),
       getDoc(doc(db, 'yupos_finances', id, resolvedBusinessType, 'expenses')),
       getDoc(doc(db, 'yupos_finances', id, resolvedBusinessType, 'pettyCash')),
     ]);
 
     if (productsSnap.exists()) saveMerchantProducts(id, resolvedBusinessType, (productsSnap.data().items || []) as ProductItem[], true);
-    if (ordersSnap.exists()) saveMerchantOrders(id, resolvedBusinessType, (ordersSnap.data().list || []) as Order[], true);
+    if (cloudOrders) saveMerchantOrders(id, resolvedBusinessType, cloudOrders, true);
     if (expensesSnap.exists()) saveMerchantExpenses(id, resolvedBusinessType, (expensesSnap.data().list || []) as Expense[], true);
     if (pettyCashSnap.exists()) saveMerchantPettyCash(id, resolvedBusinessType, Number(pettyCashSnap.data().amount || 0), true);
-    return Boolean(settingsSnap.exists() || productsSnap.exists() || ordersSnap.exists() || expensesSnap.exists() || pettyCashSnap.exists());
+    return Boolean(settingsSnap.exists() || productsSnap.exists() || cloudOrders || expensesSnap.exists() || pettyCashSnap.exists());
   } catch (err) { console.error('Firebase merchant hydration failed:', err); return false; }
 }
 
@@ -296,18 +297,149 @@ export function syncProductsToFirebase(products: ProductItem[], merchantId: stri
   });
 }
 
-export function syncOrdersToFirebase(orders: Order[], merchantId: string = '', businessType: BusinessType = 'barbershop'): Promise<boolean> {
+/**
+ * Baca seluruh orders dari cloud: dokumen legacy `orders` digabung
+ * dengan dokumen chunk per bulan (`orders-YYYY-MM`, dst.) berdasarkan
+ * ID, chunk menang untuk ID yang sama. Mengembalikan null bila belum
+ * ada dokumen orders sama sekali di cloud.
+ */
+export async function readOrdersFromFirestore(merchantId: string, businessType: BusinessType): Promise<Order[] | null> {
+  const id = requireMerchantId(merchantId);
+  const snapshot = await getDocs(collection(db, 'yupos_transactions', id, businessType));
+
+  let legacyList: unknown[] | null = null;
+  const chunkLists: unknown[][] = [];
+  snapshot.forEach((docSnap) => {
+    if (!isOrderChunkDocId(docSnap.id)) return;
+    const list = docSnap.data()?.list;
+    if (!Array.isArray(list)) return;
+    if (docSnap.id === LEGACY_ORDERS_DOC_ID) legacyList = list;
+    else chunkLists.push(list);
+  });
+
+  if (legacyList === null && chunkLists.length === 0) return null;
+  return mergeOrderLists([legacyList || [], ...chunkLists]) as Order[];
+}
+
+const orderChunkHashesKey = (merchantId: string, businessType: string): string =>
+  `yupos_${merchantId}_${businessType}_orders_chunk_hashes`;
+
+function readOrderChunkHashes(merchantId: string, businessType: string): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(orderChunkHashesKey(merchantId, businessType));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeOrderChunkHashes(merchantId: string, businessType: string, hashes: Record<string, string>): void {
+  try {
+    localStorage.setItem(orderChunkHashesKey(merchantId, businessType), JSON.stringify(hashes));
+  } catch (error) {
+    console.warn('Order chunk hash cache write failed:', error);
+  }
+}
+
+/**
+ * Tulis orders ke cloud sebagai dokumen per bulan. Hanya bulan yang
+ * isinya berubah (hash berbeda) yang ditulis, kecuali `force`.
+ * Chunk lama yang sudah tidak ada isinya dikosongkan agar tidak
+ * menghidupkan kembali order yang sudah dihapus di perangkat baru.
+ * Mengembalikan hash terbaru untuk disimpan SETELAH server mengakui
+ * penulisan; pemanggil yang bertanggung jawab menyimpannya.
+ */
+export async function writeOrderChunks(
+  merchantId: string,
+  businessType: BusinessType,
+  orders: Order[],
+  options: { force?: boolean } = {},
+): Promise<{ hashes: Record<string, string>; writtenDocIds: string[] }> {
+  const id = requireMerchantId(merchantId);
+  const docs = buildOrderChunkDocs(orders);
+  const previousHashes = readOrderChunkHashes(id, businessType);
+  const nextHashes: Record<string, string> = {};
+  const writes: Promise<void>[] = [];
+  const writtenDocIds: string[] = [];
+
+  for (const [docId, list] of docs.entries()) {
+    const hash = hashOrderChunk(list);
+    nextHashes[docId] = hash;
+    if (!options.force && previousHashes[docId] === hash) continue;
+    writtenDocIds.push(docId);
+    writes.push(setDoc(
+      doc(db, 'yupos_transactions', id, businessType, docId),
+      sanitizeFirestoreData({ list, merchantId: id, businessType, updatedAt: Date.now() }),
+      { merge: true },
+    ));
+  }
+
+  // Chunk yang sebelumnya ada tetapi sekarang kosong: kosongkan isinya
+  // di cloud supaya perangkat lain tidak membaca data basi.
+  for (const docId of Object.keys(previousHashes)) {
+    if (docs.has(docId)) continue;
+    writtenDocIds.push(docId);
+    writes.push(setDoc(
+      doc(db, 'yupos_transactions', id, businessType, docId),
+      sanitizeFirestoreData({ list: [], merchantId: id, businessType, updatedAt: Date.now() }),
+      { merge: true },
+    ));
+  }
+
+  await Promise.all(writes);
+  return { hashes: nextHashes, writtenDocIds };
+}
+
+export type OrdersSyncOptions = {
+  /** Tulis ulang semua chunk walau hash sama (retry/migrasi). */
+  force?: boolean;
+  /**
+   * Dipanggil bila transaksi sudah tersimpan di perangkat tetapi belum
+   * diakui server (offline atau ditolak), agar kasir diberi tahu —
+   * sebelumnya kegagalan ini diam-diam dan omzet tidak pernah sampai
+   * ke perangkat lain.
+   */
+  onWarning?: (message: string) => void;
+};
+
+export function syncOrdersToFirebase(
+  orders: Order[],
+  merchantId: string = '',
+  businessType: BusinessType = 'barbershop',
+  options: OrdersSyncOptions = {},
+): Promise<boolean> {
   return enqueueSync(`orders:${merchantId}:${businessType}`, async () => {
     try {
       const id = requireMerchantId(merchantId);
       const normalized = normalizeOrderIds(dedupeOrders(orders.map(o => ({ ...o, merchantId: id, businessType }))));
-      await setDoc(
-        doc(db, 'yupos_transactions', id, businessType, 'orders'),
-        sanitizeFirestoreData({ list: normalized, merchantId: id, businessType, updatedAt: Date.now() }),
-        { merge: true },
-      );
+      const { hashes, writtenDocIds } = await writeOrderChunks(id, businessType, normalized, { force: options.force });
       saveMerchantOrders(id, businessType, normalized, true);
-      clearPendingSync(id, 'orders');
+
+      if (writtenDocIds.length === 0) {
+        clearPendingSync(id, 'orders');
+        return true;
+      }
+
+      // Dengan cache persisten, setDoc selesai begitu masuk antrean
+      // lokal — server bisa saja menolaknya belakangan (mis. dokumen
+      // kegedean) tanpa error apa pun di kasir. Tunggu pengakuan
+      // server di latar belakang: penjualan tidak diblokir, tetapi
+      // hash chunk hanya disimpan dan penanda pending hanya dihapus
+      // setelah server benar-benar menerima. Bila gagal/timeout,
+      // penanda pending memastikan dicoba ulang dan kasir diperingatkan.
+      markPendingSync(id, 'orders');
+      void waitForPendingWrites(db).then(
+        () => {
+          writeOrderChunkHashes(id, businessType, hashes);
+          clearPendingSync(id, 'orders');
+        },
+        (error) => {
+          console.error('Firebase orders server acknowledgement failed:', error);
+          options.onWarning?.('Transaksi tersimpan di perangkat ini, tetapi belum terkirim ke cloud. Periksa koneksi internet — akan dicoba ulang otomatis.');
+        },
+      );
+
       return true;
     } catch (err) {
       console.error('Firebase orders sync failed:', err);
@@ -386,7 +518,9 @@ export async function flushPendingSyncs(merchantId: string, businessType: Busine
         case 'products':
           return syncProductsToFirebase(loadMerchantProducts(id, businessType), id, businessType);
         case 'orders':
-          return syncOrdersToFirebase(loadMerchantOrders(id, businessType), id, businessType);
+          // Force: penanda pending berarti kiriman sebelumnya belum diakui
+          // server, jadi semua chunk ditulis ulang walau hash sama.
+          return syncOrdersToFirebase(loadMerchantOrders(id, businessType), id, businessType, { force: true });
         case 'expenses':
           return syncExpensesToFirebase(loadMerchantExpenses(id, businessType), id, businessType);
         case 'pettyCash':
