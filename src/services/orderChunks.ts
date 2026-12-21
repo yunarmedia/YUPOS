@@ -34,6 +34,55 @@ export const LEGACY_ORDERS_DOC_ID = 'orders';
  */
 export const ORDERS_INDEX_DOC_ID = 'orders_index';
 
+/**
+ * Dokumen berisi ID order yang sudah dihapus permanen (tombstone).
+ * Tanpa ini, penghapusan tidak pernah menyebar ke perangkat lain:
+ * gabungan lokal+cloud berdasarkan ID selalu mempertahankan salinan
+ * lokal perangkat lain, bahkan menuliskannya kembali ke cloud.
+ */
+export const ORDERS_TOMBSTONES_DOC_ID = 'orders_tombstones';
+
+export interface OrderTombstone {
+  id: string;
+  deletedAt: number;
+}
+
+/** Gabungkan tombstone, buang yang lebih tua dari setahun, batasi jumlah. */
+export function mergeOrderTombstones(
+  existing: OrderTombstone[],
+  addedIds: string[],
+  now: number = Date.now(),
+): OrderTombstone[] {
+  const byId = new Map<string, number>();
+  for (const item of existing || []) {
+    const id = String(item?.id || '').trim();
+    const deletedAt = Number(item?.deletedAt || 0);
+    if (id && Number.isFinite(deletedAt) && deletedAt > 0) {
+      byId.set(id, Math.max(byId.get(id) || 0, deletedAt));
+    }
+  }
+  for (const rawId of addedIds || []) {
+    const id = String(rawId || '').trim();
+    if (id) byId.set(id, Math.max(byId.get(id) || 0, now));
+  }
+  const cutoff = now - 365 * 24 * 60 * 60 * 1000;
+  return [...byId.entries()]
+    .filter(([, deletedAt]) => deletedAt >= cutoff)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10000)
+    .map(([id, deletedAt]) => ({ id, deletedAt }));
+}
+
+/** Buang order yang ID-nya ada di daftar tombstone. */
+export function filterTombstonedOrders<T extends { id?: unknown }>(
+  orders: T[],
+  tombstones: OrderTombstone[],
+): T[] {
+  if (!tombstones?.length) return orders || [];
+  const deletedIds = new Set(tombstones.map((item) => String(item.id)));
+  return (orders || []).filter((order) => !deletedIds.has(String(order?.id ?? '')));
+}
+
 export function isOrderChunkDocId(docId: string): boolean {
   return docId === LEGACY_ORDERS_DOC_ID || docId.startsWith('orders-');
 }
