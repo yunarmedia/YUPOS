@@ -12,10 +12,21 @@ import {
   Tag,
   Download,
   UploadCloud,
-  FileSpreadsheet
+  FileSpreadsheet,
+  ImagePlus,
+  ImageOff
 } from 'lucide-react';
 import { ProductItem, ItemType, StoreSettings } from '../types';
 import { exportCatalogWorkbook, importCatalogWorkbook } from '../services/catalogExcelService';
+import {
+  CATALOG_SAFE_BYTES,
+  CATALOG_WARN_BYTES,
+  compressProductPhoto,
+  dataUrlBytes,
+  estimateCatalogBytes,
+  formatPhotoSize,
+  totalProductPhotoBytes,
+} from '../services/productPhotoService';
 
 interface InventoryViewProps {
   products: ProductItem[];
@@ -43,6 +54,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [available, setAvailable] = useState(true);
   const [stock, setStock] = useState('');
   const [costPrice, setCostPrice] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | undefined>(undefined);
+  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [searchKw, setSearchKw] = useState('');
   const [isImporting, setIsImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -67,6 +81,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }).format(num);
   };
 
+  // Seluruh katalog tersimpan dalam satu dokumen Firestore berbatas 1 MiB,
+  // jadi ukuran foto dipantau agar penyimpanan produk lain tidak ikut gagal.
+  const catalogBytes = useMemo(() => estimateCatalogBytes(products), [products]);
+  const photoBytesTotal = useMemo(() => totalProductPhotoBytes(products), [products]);
+
+  const handlePhotoChange = async (file: File) => {
+    setIsProcessingPhoto(true);
+    try {
+      const photo = await compressProductPhoto(file);
+      setImageUrl(photo.dataUrl);
+      onShowToast(`Foto produk siap dipakai (${formatPhotoSize(photo.bytes)} setelah diperkecil).`, 'success');
+    } catch (error) {
+      onShowToast(error instanceof Error ? error.message : 'Foto belum dapat diproses. Coba lagi beberapa saat.', 'error');
+    } finally {
+      setIsProcessingPhoto(false);
+      if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !price) {
@@ -86,6 +119,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       return;
     }
 
+    if (imageUrl) {
+      const others = products.filter((p) => p.id !== editingId);
+      const projectedBytes = estimateCatalogBytes(others) + dataUrlBytes(imageUrl);
+      if (projectedBytes > CATALOG_SAFE_BYTES) {
+        onShowToast('Foto belum dapat disimpan karena katalog sudah mendekati batas penyimpanan. Hapus foto produk lain terlebih dahulu, lalu coba lagi. Data produk ini belum berubah.', 'error');
+        return;
+      }
+    }
+
     onSaveProduct(
       {
         name,
@@ -96,6 +138,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         available,
         stock: type === 'product' && stock ? parseInt(stock, 10) : undefined,
         costPrice: numCost,
+        imageUrl,
         businessType: settings.businessType,
       },
       editingId || undefined
@@ -118,6 +161,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setAvailable(p.available);
     setStock(p.stock !== undefined ? p.stock.toString() : '');
     setCostPrice(p.costPrice !== undefined ? p.costPrice.toString() : '');
+    setImageUrl(p.imageUrl);
   };
 
   const resetForm = () => {
@@ -130,6 +174,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setAvailable(true);
     setStock('');
     setCostPrice('');
+    setImageUrl(undefined);
   };
 
   const handleExportCatalog = () => {
@@ -271,6 +316,49 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 placeholder="Contoh: Potong Rambut, Minyak Goreng"
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Foto Produk atau Layanan (opsional)
+              </label>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) void handlePhotoChange(file); }}
+              />
+              {imageUrl ? (
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                  <img src={imageUrl} alt="Pratinjau foto produk" className="h-16 w-16 shrink-0 rounded-[14px] object-cover" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-slate-700">Foto tampil di kartu kasir ({formatPhotoSize(dataUrlBytes(imageUrl))}).</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <button type="button" disabled={isProcessingPhoto} onClick={() => photoInputRef.current?.click()} className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-black text-blue-700 border border-slate-200 disabled:opacity-60">{isProcessingPhoto ? 'Memproses…' : 'Ganti Foto'}</button>
+                      <button type="button" disabled={isProcessingPhoto} onClick={() => setImageUrl(undefined)} className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-black text-red-600 border border-slate-200 disabled:opacity-60"><ImageOff className="w-3.5 h-3.5" />Hapus Foto</button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isProcessingPhoto}
+                  onClick={() => photoInputRef.current?.click()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-xs font-black text-slate-600 hover:border-blue-400 hover:text-blue-700 disabled:opacity-60"
+                >
+                  <ImagePlus className="w-4 h-4" />
+                  {isProcessingPhoto ? 'Memproses foto…' : 'Unggah Foto'}
+                </button>
+              )}
+              <p className="text-[10px] text-slate-400 font-medium mt-1">
+                Foto otomatis diperkecil agar ringan dan tersinkron ke perangkat lain. Tanpa foto, kartu kasir menampilkan ikon seperti biasa.
+              </p>
+              {catalogBytes > CATALOG_WARN_BYTES && (
+                <p className="mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-2 text-[10px] font-semibold text-amber-800">
+                  Foto katalog saat ini memakai {formatPhotoSize(photoBytesTotal)} dan katalog mulai mendekati batas penyimpanan. Bila foto baru gagal disimpan, hapus foto produk yang tidak diperlukan.
+                </p>
+              )}
             </div>
 
             <div>
@@ -421,6 +509,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     return (
                       <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="p-3 font-semibold text-slate-900">
+                          <div className="flex items-center gap-2">
+                            {p.imageUrl && (
+                              <img src={p.imageUrl} alt={`Foto ${p.name}`} className="h-10 w-10 shrink-0 rounded-[10px] object-cover" loading="lazy" />
+                            )}
+                          <div>
                           <div className="flex items-center gap-1.5">
                             <span
                               className={`text-[9px] font-black px-1.5 py-0.5 rounded ${
@@ -436,6 +529,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           <span className="text-[10px] text-slate-400 block mt-0.5">
                             Petugas: {p.reqStaffRole}
                           </span>
+                          </div>
+                          </div>
                         </td>
                         <td className="p-3 font-semibold text-slate-600">{p.category}</td>
                         <td className="p-3 font-black text-blue-600 whitespace-nowrap">
