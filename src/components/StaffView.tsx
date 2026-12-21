@@ -92,7 +92,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 overflow-y-auto h-full">
+    <div className="p-4 sm:p-6 max-w-6xl w-full min-w-0 mx-auto space-y-6 overflow-y-auto h-full">
       <div>
         <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
           Karyawan & Shift

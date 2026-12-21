@@ -992,7 +992,7 @@ export default function App() {
   // If merchant is not logged in, render Merchant Login screen
   if (!merchant) {
     return (
-      <div className="w-full h-screen bg-slate-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="w-full h-[100dvh] bg-slate-50 flex items-center justify-center p-3 sm:p-4">
         <MerchantLogin 
           onLoginSuccess={() => {
             // Identity is established exclusively by Firebase Auth observer above.

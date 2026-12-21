@@ -313,7 +313,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 overflow-y-auto h-full">
+    <div className="p-4 sm:p-6 max-w-6xl w-full min-w-0 mx-auto space-y-6 overflow-y-auto h-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">

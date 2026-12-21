@@ -205,7 +205,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const totalExpense = expenses.reduce((sum, e) => sum + e.amount, 0);
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 overflow-y-auto h-full">
+    <div className="p-4 sm:p-6 max-w-6xl w-full min-w-0 mx-auto space-y-6 overflow-y-auto h-full">
       <div>
         <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
           Pencatatan Pengeluaran Operasional
@@ -534,7 +534,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {/* Image Preview Modal */}
       {previewModalImg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="relative max-w-xl max-h-[90vh] bg-white rounded-2xl overflow-hidden p-2">
+          <div className="relative max-w-xl max-h-[90dvh] bg-white rounded-2xl overflow-hidden p-2">
             <button
               onClick={() => setPreviewModalImg(null)}
               className="absolute top-4 right-4 z-10 p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"

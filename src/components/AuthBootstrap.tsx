@@ -127,7 +127,7 @@ export const AuthBootstrap: React.FC<AuthBootstrapProps> = ({ children, onInitia
 
   if (state === 'blocked') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 px-5">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-slate-950 px-5">
         <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white p-7 text-center shadow-2xl">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-2xl">🔒</div>
           <div className="mt-5 text-[10px] font-black uppercase tracking-[.18em] text-blue-600">YUPOS • Lisensi</div>
