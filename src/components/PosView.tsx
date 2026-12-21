@@ -156,7 +156,11 @@ export const PosView: React.FC<PosViewProps> = ({
         return updated;
       }
       const staffList = settings.staffList[product.reqStaffRole] || [];
-      return [...prev, { ...product, qty: 1, note: '', assignedTo: staffList[0] || '' }];
+      // Foto tidak ikut ke keranjang/pesanan agar dokumen pesanan tidak
+      // membengkak oleh data URL foto di setiap item transaksi.
+      const cartItem: CartItem = { ...product, qty: 1, note: '', assignedTo: staffList[0] || '' };
+      delete cartItem.imageUrl;
+      return [...prev, cartItem];
     });
   };
 
@@ -313,7 +317,7 @@ export const PosView: React.FC<PosViewProps> = ({
         <div className="flex-1 overflow-y-auto pt-2 pb-4 pr-1">
           {filteredProducts.length === 0 ? <div className="h-64 flex flex-col items-center justify-center text-slate-400"><Tag className="w-10 h-10 mb-2 stroke-1" /><p className="text-sm font-semibold">Tidak ada produk atau jasa yang sesuai.</p><p className="text-xs mt-1">Ubah kata pencarian, atau tambahkan produk dan jasa melalui menu Produk & Jasa.</p></div> : <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
             {filteredProducts.map((p, index) => { const isService = p.type === 'service'; const tile = productTile(p, index); const TileIcon = tile.Icon; return <button key={p.id} disabled={!p.available} onClick={() => addToCart(p)} className={`yupos-product-card relative p-3.5 bg-white rounded-2xl border text-left flex flex-col justify-between transition-all ${p.available ? 'border-slate-200 hover:border-blue-500 hover:shadow-md active:scale-[0.98]' : 'border-red-100 bg-red-50/50 opacity-60'}`}>
-              <div className={`yupos-product-tile ${tile.tileClass}`}><TileIcon /></div>
+              {p.imageUrl ? <img src={p.imageUrl} alt={`Foto ${p.name}`} loading="lazy" className="mb-2.5 h-[76px] w-full shrink-0 rounded-[14px] object-cover" /> : <div className={`yupos-product-tile ${tile.tileClass}`}><TileIcon /></div>}
               <div className="flex items-center justify-between gap-1 mb-1.5"><span className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-md ${isService ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>{isService ? 'Jasa' : 'Barang'}</span><span className={`text-[10px] font-bold ${p.available ? 'text-emerald-600' : 'text-red-600'}`}>{p.available ? 'Tersedia' : 'Habis'}</span></div>
               <div><h4 className="font-extrabold text-xs sm:text-sm text-slate-900 leading-snug line-clamp-2">{p.name}</h4><p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{p.category}</p></div>
               <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5"><span className="text-xs sm:text-sm font-black text-blue-600">{formatRp(p.price)}</span>{p.stock != null && <span className="yupos-stock-badge">Stok {p.stock}</span>}<span className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center shrink-0"><Plus className="w-3.5 h-3.5" /></span></div>

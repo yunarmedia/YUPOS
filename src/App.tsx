@@ -927,7 +927,7 @@ export default function App() {
   // History Actions
   const handleEditPendingOrder = (order: Order) => {
     setEditingOrder(order);
-    setCart([...order.items]);
+    setCart(order.items.map((item) => { const cartItem = { ...item }; delete cartItem.imageUrl; return cartItem; }));
     // Lewat handleSelectTab agar PIN Portal Transaksi / Kasir tetap diminta
     // bila halaman Kasir dikunci; pesanan tetap termuat di keranjang.
     handleSelectTab('pos');

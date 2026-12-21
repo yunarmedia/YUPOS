@@ -32,6 +32,13 @@ export interface ProductItem {
   stock?: number;
   /** Harga modal (cost price) per unit. Opsional — produk lama tanpa modal tetap tampil normal. */
   costPrice?: number;
+  /**
+   * Foto produk sebagai data URL JPEG terkompresi (maks ~480 px, lihat
+   * productPhotoService). Opsional — produk lama tanpa foto tetap tampil
+   * dengan ikon seperti sebelumnya. Ikut tersimpan di dokumen katalog
+   * Firestore yang sama, sehingga tersinkron antarperangkat.
+   */
+  imageUrl?: string;
   sku?: string;
   deleted?: boolean;
   businessType?: BusinessType;
