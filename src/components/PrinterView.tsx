@@ -66,7 +66,7 @@ export const PrinterView: React.FC<PrinterViewProps> = ({
   const isDapurConnected = btStatusDapur.includes('🟢');
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6 overflow-y-auto h-full">
+    <div className="p-4 sm:p-6 max-w-5xl w-full min-w-0 mx-auto space-y-6 overflow-y-auto h-full">
       <div>
         <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2"><Printer className="w-6 h-6 text-blue-600" />Printer Bluetooth</h2>
         <p className="text-xs text-slate-500 font-semibold mt-0.5">Hubungkan printer Struk Bluetooth ESC/POS 58 mm atau 80 mm untuk pencetakan otomatis maupun manual.</p>

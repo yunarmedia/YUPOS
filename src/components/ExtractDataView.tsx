@@ -245,7 +245,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
   };
 
   return (
-    <div className="p-3 sm:p-5 lg:p-6 max-w-7xl mx-auto space-y-5 overflow-auto overscroll-contain min-h-0 h-full">
+    <div className="p-3 sm:p-5 lg:p-6 max-w-7xl w-full min-w-0 mx-auto space-y-5 overflow-auto overscroll-contain min-h-0 h-full">
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 text-white rounded-3xl p-5 sm:p-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

@@ -112,7 +112,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({ customers, onSaveCus
     onShowToast('Data pelanggan berhasil diekspor ke Excel.', 'success');
   };
 
-  return <div className="p-3 sm:p-5 lg:p-6 max-w-7xl mx-auto space-y-5 overflow-auto overscroll-contain min-h-0 h-full">
+  return <div className="p-3 sm:p-5 lg:p-6 max-w-7xl w-full min-w-0 mx-auto space-y-5 overflow-auto overscroll-contain min-h-0 h-full">
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <div className="flex items-center gap-2 flex-wrap">
