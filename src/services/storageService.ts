@@ -3,7 +3,7 @@ import { Order, Expense, ProductItem, StoreSettings, BusinessType } from '../typ
 import { auth, db } from '../config/firebase';
 import { loadCustomers, syncCustomersToFirebase } from './customerService';
 import { clearPendingSync, markPendingSync, readPendingSyncs } from './pendingSync';
-import { buildOrderChunkDocs, hashOrderChunk, isOrderChunkDocId, LEGACY_ORDERS_DOC_ID, mergeOrderLists, ORDERS_INDEX_DOC_ID, recentOrderChunkDocIds } from './orderChunks';
+import { buildOrderChunkDocs, filterTombstonedOrders, hashOrderChunk, isOrderChunkDocId, LEGACY_ORDERS_DOC_ID, mergeOrderLists, mergeOrderTombstones, ORDERS_INDEX_DOC_ID, ORDERS_TOMBSTONES_DOC_ID, OrderTombstone, recentOrderChunkDocIds } from './orderChunks';
 
 export const defaultSettings: StoreSettings = {
   businessType: 'custom', customBusinessTypeName: '', storeName: '', storeAddress: '', storePhone: '', footer: '', logoBase64: '',
@@ -334,6 +334,55 @@ export function clearOrdersSyncError(merchantId: string): void {
   }
 }
 
+const orderTombstonesKey = (merchantId: string, businessType: string): string =>
+  `yupos_${merchantId}_${businessType}_orders_tombstones`;
+
+function readLocalOrderTombstones(merchantId: string, businessType: string): OrderTombstone[] {
+  try {
+    const raw = localStorage.getItem(orderTombstonesKey(merchantId, businessType));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed as OrderTombstone[] : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalOrderTombstones(merchantId: string, businessType: string, tombstones: OrderTombstone[]): void {
+  try {
+    localStorage.setItem(orderTombstonesKey(merchantId, businessType), JSON.stringify(tombstones));
+  } catch (error) {
+    console.warn('Order tombstone cache write failed:', error);
+  }
+}
+
+/**
+ * Baca tombstone penghapusan order dari cloud, digabung dengan cache
+ * lokal. Gagal baca (offline/ditolak) memakai cache lokal saja.
+ */
+export async function readOrderTombstones(merchantId: string, businessType: BusinessType): Promise<OrderTombstone[]> {
+  const id = requireMerchantId(merchantId);
+  const local = readLocalOrderTombstones(id, businessType);
+  try {
+    const snap = await getDoc(doc(db, 'yupos_transactions', id, businessType, ORDERS_TOMBSTONES_DOC_ID));
+    const cloud = snap.exists() && Array.isArray(snap.data()?.list) ? snap.data()!.list as OrderTombstone[] : [];
+    const merged = mergeOrderTombstones([...cloud, ...local], []);
+    writeLocalOrderTombstones(id, businessType, merged);
+    return merged;
+  } catch (error) {
+    console.warn('Order tombstones cloud read failed, using local cache:', error);
+    return local;
+  }
+}
+
+async function writeOrderTombstones(merchantId: string, businessType: BusinessType, tombstones: OrderTombstone[]): Promise<void> {
+  writeLocalOrderTombstones(merchantId, businessType, tombstones);
+  await setDoc(
+    doc(db, 'yupos_transactions', merchantId, businessType, ORDERS_TOMBSTONES_DOC_ID),
+    sanitizeFirestoreData({ list: tombstones, merchantId, businessType, updatedAt: Date.now() }),
+    { merge: true },
+  );
+}
+
 /**
  * Baca seluruh orders dari cloud: dokumen legacy `orders` digabung
  * dengan dokumen chunk per bulan (`orders-YYYY-MM`, dst.) berdasarkan
@@ -352,9 +401,10 @@ export async function readOrdersFromFirestore(merchantId: string, businessType: 
   const id = requireMerchantId(merchantId);
   const ordersCollection = ['yupos_transactions', id, businessType] as const;
 
-  const [legacySnap, indexSnap] = await Promise.all([
+  const [legacySnap, indexSnap, tombstones] = await Promise.all([
     getDoc(doc(db, ...ordersCollection, LEGACY_ORDERS_DOC_ID)),
     getDoc(doc(db, ...ordersCollection, ORDERS_INDEX_DOC_ID)).catch(() => null),
+    readOrderTombstones(id, businessType),
   ]);
   const legacyList = legacySnap.exists() && Array.isArray(legacySnap.data()?.list)
     ? legacySnap.data()!.list as unknown[]
@@ -397,7 +447,12 @@ export async function readOrdersFromFirestore(merchantId: string, businessType: 
   }
 
   if (legacyList === null && chunkLists.length === 0) return null;
-  return mergeOrderLists([legacyList || [], ...chunkLists]) as Order[];
+  // Order yang sudah dihapus permanen di perangkat lain tidak boleh
+  // muncul lagi dari dokumen legacy/chunk lama.
+  return filterTombstonedOrders(
+    mergeOrderLists([legacyList || [], ...chunkLists]) as Order[],
+    tombstones,
+  );
 }
 
 const orderChunkHashesKey = (merchantId: string, businessType: string): string =>
@@ -501,7 +556,46 @@ export function syncOrdersToFirebase(
   return enqueueSync(`orders:${merchantId}:${businessType}`, async () => {
     try {
       const id = requireMerchantId(merchantId);
-      const normalized = normalizeOrderIds(dedupeOrders(orders.map(o => ({ ...o, merchantId: id, businessType }))));
+      const previousOrders = loadMerchantOrders(id, businessType);
+      const previousIds = new Set(previousOrders.map((o) => String(o.id)));
+      let normalized = normalizeOrderIds(dedupeOrders(orders.map(o => ({ ...o, merchantId: id, businessType }))));
+      const incomingIds = new Set(normalized.map((o) => String(o.id)));
+
+      // Penghapusan permanen menyebar lewat tombstone: ID yang hilang
+      // dari daftar dibanding cache lokal dicatat sebagai terhapus,
+      // agar perangkat lain ikut menghapusnya (sebelumnya salinan
+      // lokal perangkat lain selalu mempertahankan/menghidupkannya).
+      const removedIds = [...previousIds].filter((orderId) => !incomingIds.has(orderId));
+      const localTombstones = readLocalOrderTombstones(id, businessType);
+      const tombstonedIds = new Set(localTombstones.map((item) => String(item.id)));
+      // Salinan basi order yang sudah dihapus di perangkat lain tidak
+      // boleh ditulis kembali; order tombstone yang sengaja dimasukkan
+      // lagi (mis. restore backup) justru mengangkat tombstone-nya.
+      const staleIds = normalized
+        .map((o) => String(o.id))
+        .filter((orderId) => tombstonedIds.has(orderId) && previousIds.has(orderId));
+      const reAddedIds = normalized
+        .map((o) => String(o.id))
+        .filter((orderId) => tombstonedIds.has(orderId) && !previousIds.has(orderId));
+      if (staleIds.length > 0) {
+        const stale = new Set(staleIds);
+        normalized = normalized.filter((o) => !stale.has(String(o.id)));
+      }
+      if (removedIds.length > 0 || reAddedIds.length > 0) {
+        try {
+          const cloudTombstones = await readOrderTombstones(id, businessType);
+          const reAdded = new Set(reAddedIds);
+          const nextTombstones = mergeOrderTombstones(
+            cloudTombstones.filter((item) => !reAdded.has(String(item.id))),
+            removedIds,
+          );
+          await writeOrderTombstones(id, businessType, nextTombstones);
+        } catch (error) {
+          console.error('Firebase order tombstones sync failed:', error);
+          recordOrdersSyncError(id, error);
+        }
+      }
+
       const { hashes, writtenDocIds } = await writeOrderChunks(id, businessType, normalized, { force: options.force });
       saveMerchantOrders(id, businessType, normalized, true);
 

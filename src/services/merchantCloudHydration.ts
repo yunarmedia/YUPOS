@@ -1,7 +1,8 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { BusinessType, Order } from '../types';
-import { clearOrdersSyncError, readOrdersFromFirestore, recordOrdersSyncError, writeOrderChunks } from './storageService';
+import { clearOrdersSyncError, readOrdersFromFirestore, readOrderTombstones, recordOrdersSyncError, writeOrderChunks } from './storageService';
+import { filterTombstonedOrders } from './orderChunks';
 import { markPendingSync } from './pendingSync';
 
 type JsonRecord = Record<string, unknown>;
@@ -293,7 +294,14 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
     const customersKey = `yupos_${merchantId}_customers`;
 
     const products = chooseList<unknown>(productsKey, productsSnap.exists() ? productsSnap.data()?.items : null);
-    const orders = chooseList<unknown>(ordersKey, cloudOrders);
+
+    // Order yang dihapus permanen di perangkat lain (tombstone) harus
+    // ikut terhapus dari cache lokal perangkat ini, bukan dipertahankan
+    // lalu ditulis kembali ke cloud oleh repair.
+    const tombstones = await readOrderTombstones(merchantId, businessType as BusinessType).catch(() => []);
+    const localOrders = filterTombstonedOrders(readLocal<Order[]>(ordersKey, []), tombstones);
+    const mergedOrders = mergeCloudList(localOrders as unknown[], cloudOrders as unknown[] | null);
+    const orders = { value: (mergedOrders.value as unknown[] | null) ?? null, repair: mergedOrders.hasLocalOnly };
     const expenses = chooseList<unknown>(expensesKey, expensesSnap.exists() ? expensesSnap.data()?.list : null);
     const customers = chooseList<unknown>(customersKey, customersSnap.exists() ? customersSnap.data()?.list : null);
 
@@ -308,9 +316,9 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
       }
     }
 
-    if (orders.value) {
-      writeLocal(ordersKey, orders.value);
-      if (orders.repair) {
+    if (orders.value || tombstones.length > 0) {
+      writeLocal(ordersKey, orders.value || []);
+      if (orders.repair && orders.value) {
         // Tulis kembali sebagai chunk per bulan (sekalian migrasi data
         // lokal yang belum pernah sampai ke cloud), lalu tandai pending
         // agar flush berikutnya memverifikasi pengakuan server.
