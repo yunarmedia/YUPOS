@@ -103,7 +103,7 @@ function rowsFromWorkbook(workbook: XLSX.WorkBook): {
   categories: string[];
 } {
   if (!workbook.SheetNames.length) {
-    throw new Error('Workbook Excel tidak memiliki sheet.');
+    throw new Error('File Excel ini kosong. Pilih file katalog Excel yang berisi data, lalu coba lagi.');
   }
 
   const readMatrix = (sheetName: string): unknown[][] =>
@@ -167,7 +167,7 @@ function rowsFromWorkbook(workbook: XLSX.WorkBook): {
 
   if (!selectedSheetName) {
     throw new Error(
-      'Header import tidak ditemukan. Gunakan file .xlsx dari Export Excel YUPOS atau template import YUPOS.',
+      'Kolom katalog tidak ditemukan di file ini. Gunakan file hasil Ekspor Excel YUPOS atau templat impor YUPOS, lalu coba lagi.',
     );
   }
 
@@ -202,13 +202,13 @@ export async function importCatalogWorkbook(
   existingProducts: ProductItem[],
   settings: { businessType: ProductItem['businessType']; categories?: string[] },
 ): Promise<CatalogImportResult> {
-  if (!file) throw new Error('File Excel tidak ditemukan.');
+  if (!file) throw new Error('File Excel belum dipilih. Pilih file katalog, lalu coba lagi.');
   if (!/\.(xlsx|xls)$/i.test(file.name)) {
-    throw new Error('Format file tidak didukung. Gunakan .xlsx atau .xls.');
+    throw new Error('Format file belum didukung. Pilih file Excel berformat .xlsx atau .xls.');
   }
-  if (file.size <= 0) throw new Error('File Excel kosong.');
+  if (file.size <= 0) throw new Error('File Excel ini kosong. Pilih file katalog yang berisi data, lalu coba lagi.');
   if (file.size > 20 * 1024 * 1024) {
-    throw new Error('Ukuran file Excel terlalu besar. Maksimal 20 MB.');
+    throw new Error('Ukuran file Excel melebihi batas 20 MB. Kecilkan ukuran file atau bagi katalog menjadi beberapa file, lalu coba lagi.');
   }
 
   let workbook: XLSX.WorkBook;
@@ -222,7 +222,7 @@ export async function importCatalogWorkbook(
     });
   } catch (error) {
     console.error('YUPOS Excel read failed:', error);
-    throw new Error('File Excel tidak dapat dibaca. Pastikan file tidak rusak dan benar-benar berformat .xlsx/.xls.');
+    throw new Error('File Excel tidak dapat dibaca. Pastikan file tidak rusak dan berformat .xlsx atau .xls, lalu coba lagi.');
   }
 
   const { rows, categories: workbookCategories } = rowsFromWorkbook(workbook);
@@ -262,22 +262,22 @@ export async function importCatalogWorkbook(
 
     if (!name) {
       skipped += 1;
-      errors.push(`Baris ${excelRow}: nama item wajib diisi.`);
+      errors.push(`Baris ${excelRow} dilewati karena nama item kosong. Isi nama item, lalu impor kembali.`);
       return;
     }
     if (price === null) {
       skipped += 1;
-      errors.push(`Baris ${excelRow}: harga tidak valid.`);
+      errors.push(`Baris ${excelRow} dilewati karena harga jual tidak valid. Isi harga dengan angka 0 atau lebih, lalu impor kembali.`);
       return;
     }
     if (row.stock !== undefined && row.stock !== null && normalizeText(row.stock) !== '' && stock === null) {
       skipped += 1;
-      errors.push(`Baris ${excelRow}: stok tidak valid.`);
+      errors.push(`Baris ${excelRow} dilewati karena jumlah stok tidak valid. Isi stok dengan angka 0 atau lebih, lalu impor kembali.`);
       return;
     }
     if (row.costPrice !== undefined && row.costPrice !== null && normalizeText(row.costPrice) !== '' && costPrice === null) {
       skipped += 1;
-      errors.push(`Baris ${excelRow}: harga modal tidak valid.`);
+      errors.push(`Baris ${excelRow} dilewati karena harga modal tidak valid. Isi harga modal dengan angka 0 atau lebih, lalu impor kembali.`);
       return;
     }
 
@@ -333,7 +333,7 @@ export async function importCatalogWorkbook(
   });
 
   if (rows.length === 0 && workbookCategories.length === 0) {
-    throw new Error('Tidak ada data katalog yang ditemukan di file Excel.');
+    throw new Error('Tidak ada data katalog yang dapat diimpor dari file ini. Periksa isi file Excel, lalu coba lagi.');
   }
 
   return {

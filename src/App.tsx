@@ -63,8 +63,8 @@ import {
 import { AdminModal } from './components/AdminModal';
 import { PrintReceipt } from './components/PrintReceipt';
 import { Toast, ToastMessage } from './components/Toast';
-import { Menu, Lock, Eye, EyeOff } from 'lucide-react';
-import { AppSplash } from './components/AppSplash';
+import { PaymentSuccessOverlay, PaymentSuccessInfo } from './components/PaymentSuccessOverlay';
+import { Menu, Lock, Eye, EyeOff, Printer } from 'lucide-react';
 import { playPaymentSound, speakPayment } from './services/audioService';
 import {
   computeStockAdjustments,
@@ -94,12 +94,6 @@ export default function App() {
   // Authentication State — Firebase Auth is the sole source of merchant identity.
   // localStorage is never trusted to establish or restore the active merchant.
   const [merchant, setMerchant] = useState<MerchantUser | null>(null);
-  const [splashVisible, setSplashVisible] = useState(true);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSplashVisible(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   // Active view tab
   const [activeTab, setActiveTab] = useState<string>('pos');
@@ -138,8 +132,8 @@ export default function App() {
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
 
   // Bluetooth printer states
-  const [btStatusKasir, setBtStatusKasir] = useState<string>('🔴 Belum Terkoneksi');
-  const [btStatusDapur, setBtStatusDapur] = useState<string>('🔴 Belum Terkoneksi');
+  const [btStatusKasir, setBtStatusKasir] = useState<string>('🔴 Belum Terhubung');
+  const [btStatusDapur, setBtStatusDapur] = useState<string>('🔴 Belum Terhubung');
   const printerKasirCharRef = useRef<any>(null);
   const printerKasirDeviceRef = useRef<any>(null);
   const printerDapurCharRef = useRef<any>(null);
@@ -147,6 +141,7 @@ export default function App() {
 
   // Toast notifications
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [paymentSuccess, setPaymentSuccess] = useState<PaymentSuccessInfo | null>(null);
 
   // Tab PIN Authentication Modal (in-app modal replacing window.prompt)
   const [tabAuthModal, setTabAuthModal] = useState<{
@@ -176,7 +171,7 @@ export default function App() {
     const uid = merchant?.uid?.trim();
     if (uid) return uid;
 
-    showToast('Sesi merchant tidak valid. Silakan login kembali.', 'error');
+    showToast('Sesi akun tidak valid. Silakan masuk kembali.', 'error');
     return null;
   };
 
@@ -243,7 +238,7 @@ export default function App() {
       // tanpa ada peringatan apa pun di kasir.
       const ordersSyncError = readOrdersSyncError(currentMId);
       if (!cancelled && ordersSyncError && Date.now() - ordersSyncError.at < 10 * 60 * 1000) {
-        showToast(`Sinkron transaksi ke cloud gagal: ${ordersSyncError.message}`, 'warning');
+        showToast('Transaksi belum tersimpan ke server. Periksa koneksi internet, lalu buka kembali aplikasi untuk mencoba lagi.', 'warning');
       }
     })();
 
@@ -270,7 +265,7 @@ export default function App() {
       setMerchant({
         uid: user.uid,
         email: user.email,
-        displayName: user.displayName || user.email?.split('@')[0] || 'Merchant',
+        displayName: user.displayName || user.email?.split('@')[0] || 'Kasir',
       });
     });
 
@@ -305,7 +300,7 @@ export default function App() {
         try {
           const persisted = await syncConfigToFirebase(updated, mId);
           if (!persisted) {
-            showToast('Gagal menyimpan perubahan shift ke cloud.', 'error');
+            showToast('Perubahan Shift belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error');
             return;
           }
           setSettings(updated);
@@ -347,17 +342,17 @@ export default function App() {
     };
 
     const protectedTabs: Record<string, { title: string; pinKey: keyof PortalPins }> = {
-      pos: { title: 'Sandi Portal Transaksi / Kasir', pinKey: 'pos' },
-      customers: { title: 'Sandi Portal Data Customer', pinKey: 'customers' },
-      revenue: { title: 'Sandi Portal Omzet & Kas', pinKey: 'revenue' },
-      extract: { title: 'Sandi Portal Ekstrak Data', pinKey: 'extract' },
-      history: { title: 'Sandi Portal Riwayat Transaksi', pinKey: 'history' },
-      expenses: { title: 'Sandi Portal Pengeluaran', pinKey: 'expenses' },
-      inventory: { title: 'Sandi Portal Produk & Jasa', pinKey: 'inventory' },
-      staff: { title: 'Sandi Portal Karyawan & Shift', pinKey: 'staff' },
-      printer: { title: 'Sandi Portal Printer', pinKey: 'printer' },
-      settings: { title: 'Sandi Portal Pengaturan Sistem', pinKey: 'settings' },
-      admin: { title: 'Otoritas Admin Kontrol', pinKey: 'admin' },
+      pos: { title: 'Kasir', pinKey: 'pos' },
+      customers: { title: 'Data Pelanggan', pinKey: 'customers' },
+      revenue: { title: 'Omzet', pinKey: 'revenue' },
+      extract: { title: 'Ekstrak Data', pinKey: 'extract' },
+      history: { title: 'Riwayat Transaksi', pinKey: 'history' },
+      expenses: { title: 'Pengeluaran', pinKey: 'expenses' },
+      inventory: { title: 'Produk & Jasa', pinKey: 'inventory' },
+      staff: { title: 'Karyawan & Shift', pinKey: 'staff' },
+      printer: { title: 'Printer', pinKey: 'printer' },
+      settings: { title: 'Pengaturan', pinKey: 'settings' },
+      admin: { title: 'Admin Kontrol', pinKey: 'admin' },
     };
 
     const protectedTab = protectedTabs[tabId];
@@ -376,9 +371,9 @@ export default function App() {
     if (enteredTabPin === tabAuthModal.expectedPin) {
       setActiveTab(tabAuthModal.targetTab);
       setTabAuthModal(null);
-      showToast(`Akses ${tabAuthModal.title} dibuka!`, 'success');
+      showToast(`Akses ${tabAuthModal.title} dibuka.`, 'success');
     } else {
-      setTabPinError('Sandi / Kode Otoritas Salah! Periksa kembali.');
+      setTabPinError('PIN salah. Periksa kembali, lalu coba lagi.');
     }
   };
 
@@ -390,13 +385,13 @@ export default function App() {
     } catch (e) {
       console.warn('Logout error:', e);
     }
-    showToast('Berhasil keluar dari akun kasir.', 'info');
+    showToast('Anda sudah keluar dari akun kasir.', 'info');
   };
 
   // Bluetooth printer connectivity
   const connectBluetoothPrinter = async (type: 'kasir' | 'dapur') => {
     try {
-      showToast('Membuka dialog pencarian printer Bluetooth...', 'info');
+      showToast('Membuka pencarian printer Bluetooth…', 'info');
       const conn = await requestBluetoothPrinter();
 
       // Listen for unexpected device disconnects
@@ -410,27 +405,27 @@ export default function App() {
           printerDapurCharRef.current = null;
           printerDapurDeviceRef.current = null;
         }
-        showToast(`Printer Bluetooth ${type === 'kasir' ? 'Kasir' : 'Dapur'} terputus.`, 'warning');
+        showToast(`Printer Bluetooth ${type === 'kasir' ? 'Kasir' : 'Dapur'} terputus. Periksa printer, lalu hubungkan kembali.`, 'warning');
       });
 
       if (type === 'kasir') {
         printerKasirCharRef.current = conn.characteristic;
         printerKasirDeviceRef.current = conn.device;
-        setBtStatusKasir(`🟢 Terkoneksi: ${conn.device.name || 'Printer Kasir'}`);
+        setBtStatusKasir(`🟢 Terhubung: ${conn.device.name || 'Printer Kasir'}`);
       } else {
         printerDapurCharRef.current = conn.characteristic;
         printerDapurDeviceRef.current = conn.device;
-        setBtStatusDapur(`🟢 Terkoneksi: ${conn.device.name || 'Printer Dapur'}`);
+        setBtStatusDapur(`🟢 Terhubung: ${conn.device.name || 'Printer Dapur'}`);
       }
 
-      showToast(`Printer Bluetooth ${type === 'kasir' ? 'Kasir' : 'Dapur'} (${conn.device.name || 'BT Printer'}) berhasil terhubung!`, 'success');
+      showToast(`Printer Bluetooth ${type === 'kasir' ? 'Kasir' : 'Dapur'} (${conn.device.name || 'Printer Bluetooth'}) berhasil terhubung.`, 'success');
     } catch (err: any) {
       console.warn('BT Connect error:', err);
       const msg = err?.message || '';
       if (msg.includes('User cancelled')) {
-        showToast('Pencarian printer Bluetooth dibatalkan pengguna.', 'info');
+        showToast('Pencarian printer Bluetooth dibatalkan.', 'info');
       } else {
-        showToast(`Gagal menghubungkan printer: ${msg || 'Periksa koneksi Bluetooth'}`, 'error');
+        showToast('Printer belum terhubung. Periksa Bluetooth dan pastikan printer menyala, lalu coba lagi.', 'error');
       }
     }
   };
@@ -441,14 +436,14 @@ export default function App() {
         printerKasirDeviceRef.current.gatt.disconnect();
         printerKasirCharRef.current = null;
         printerKasirDeviceRef.current = null;
-        setBtStatusKasir('🔴 Belum Terkoneksi');
-        showToast('Printer Kasir berhasil diputus.', 'info');
+        setBtStatusKasir('🔴 Belum Terhubung');
+        showToast('Printer Kasir terputus.', 'info');
       } else if (type === 'dapur' && printerDapurDeviceRef.current?.gatt?.connected) {
         printerDapurDeviceRef.current.gatt.disconnect();
         printerDapurCharRef.current = null;
         printerDapurDeviceRef.current = null;
-        setBtStatusDapur('🔴 Belum Terkoneksi');
-        showToast('Printer Dapur berhasil diputus.', 'info');
+        setBtStatusDapur('🔴 Belum Terhubung');
+        showToast('Printer Dapur terputus.', 'info');
       }
     } catch (e) {
       console.warn('Disconnect error:', e);
@@ -464,11 +459,11 @@ export default function App() {
       try {
         const rawBytes = buildReceiptEscPos(orderToPrint, settings);
         await sendBluetoothData(printerKasirCharRef.current, rawBytes);
-        showToast('Struk berhasil dicetak via Bluetooth ESC/POS!', 'success');
+        showToast('Struk berhasil dicetak melalui Bluetooth.', 'success');
         return;
       } catch (err: any) {
         console.warn('Bluetooth print failed, falling back to window.print:', err);
-        showToast('Gagal cetak Bluetooth, membuka dialog cetak browser...', 'warning');
+        showToast('Cetak Bluetooth gagal. Membuka jendela cetak…', 'warning');
       }
     }
 
@@ -513,7 +508,7 @@ export default function App() {
       const received = paymentDetails?.cashReceived;
       if (received != null) {
         if (received < finalTotal) {
-          showToast(`Uang diterima kurang ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(finalTotal - received)}. Transaksi tidak disimpan.`, 'error');
+          showToast(`Uang diterima masih kurang ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(finalTotal - received)}. Tambahkan uang diterima, lalu coba lagi. Transaksi belum disimpan.`, 'error');
           return;
         }
         cashFields = { cashReceived: received, changeAmount: paymentDetails?.changeAmount ?? received - finalTotal };
@@ -559,7 +554,7 @@ export default function App() {
 
       const updated = orders.map((o) => (o.id === editingOrder.id ? savedOrder : o));
       const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
-    if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
+    if (!persisted) { showToast('Transaksi belum tersimpan ke server dan belum diselesaikan. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setOrders(updated);
     } else {
       const newId = 'ORD-' + Date.now().toString(36).toUpperCase();
@@ -591,7 +586,7 @@ export default function App() {
 
       const updated = [...orders, savedOrder];
       const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
-    if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
+    if (!persisted) { showToast('Transaksi belum tersimpan ke server dan belum diselesaikan. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setOrders(updated);
     }
 
@@ -612,7 +607,7 @@ export default function App() {
     if (updatedProducts !== products) {
       const stockPersisted = await syncProductsToFirebase(updatedProducts, currentMId, currentBType);
       if (!stockPersisted) {
-        showToast('Transaksi tersimpan, tetapi stok gagal diperbarui ke cloud. Periksa stok di Produk & Jasa.', 'warning');
+        showToast('Transaksi tersimpan, tetapi stok belum diperbarui di server. Periksa koneksi internet dan stok di Produk & Jasa.', 'warning');
       } else {
         setProducts(updatedProducts);
       }
@@ -634,11 +629,12 @@ export default function App() {
       if (updatedCustomers) {
         setCustomers(updatedCustomers);
       } else {
-        showToast('Transaksi tersimpan, tetapi riwayat customer gagal disimpan ke cloud.', 'warning');
+        showToast('Transaksi tersimpan, tetapi riwayat pelanggan belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'warning');
       }
     }
 
     // Reset cashier cart
+    const paidItemCount = cart.reduce((sum, i) => sum + i.qty, 0);
     setCart([]);
     setEditingOrder(null);
 
@@ -646,12 +642,19 @@ export default function App() {
     if (status === 'selesai') {
       void playPaymentSound();
       speakPayment(finalTotal, paymentMethod);
-      showToast(`Transaksi ${paymentMethod} sebesar ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(finalTotal)} berhasil diselesaikan!`, 'success');
+      // Overlay centang hijau menggantikan toast sukses checkout: informasi
+      // yang sama (metode, item, total, kembalian) tampil lebih jelas.
+      setPaymentSuccess({
+        method: paymentMethod,
+        itemCount: paidItemCount,
+        total: finalTotal,
+        changeAmount: cashFields.changeAmount,
+      });
       if (settings.btAutoPrint) {
         executePrintReceipt(savedOrder);
       }
     } else {
-      showToast('Pesanan berhasil digantung / masuk antrian.', 'info');
+      showToast('Pesanan digantung dan masuk antrean.', 'info');
     }
   };
 
@@ -671,7 +674,7 @@ export default function App() {
       date: new Date().toISOString().split('T')[0],
       time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
       timestamp: Date.now(),
-      customer: customerNote || 'Pelanggan (Bill)',
+      customer: customerNote || 'Pelanggan',
       items: [...cart],
       subtotal,
       discount,
@@ -701,7 +704,7 @@ export default function App() {
     const updated = { ...previous, ...newSettings };
     const persisted = await syncConfigToFirebase(updated, currentMId);
     if (!persisted) {
-      showToast('Gagal menyimpan pengaturan ke cloud. Perubahan tidak diterapkan.', 'error');
+      showToast('Pengaturan belum tersimpan ke server dan perubahan belum diterapkan. Periksa koneksi internet, lalu coba lagi.', 'error');
       return false;
     }
 
@@ -743,7 +746,7 @@ export default function App() {
       } satisfies ProductItem));
 
     if (!normalized.length) {
-      showToast('Tidak ada produk valid untuk disimpan.', 'error');
+      showToast('Tidak ada produk atau jasa yang dapat disimpan. Periksa kembali data dari Excel, lalu coba lagi.', 'error');
       return false;
     }
 
@@ -754,13 +757,13 @@ export default function App() {
 
     const productsPersisted = await syncProductsToFirebase(normalized, currentMId, currentBType);
     if (!productsPersisted) {
-      showToast('Gagal menyimpan katalog Excel ke cloud. Data katalog tidak diubah.', 'error');
+      showToast('Katalog dari Excel belum tersimpan ke server dan data lama tidak diubah. Periksa koneksi internet, lalu coba lagi.', 'error');
       return false;
     }
 
     const settingsPersisted = await syncConfigToFirebase(nextSettings, currentMId);
     if (!settingsPersisted) {
-      showToast('Katalog tersimpan, tetapi sinkronisasi kategori gagal.', 'warning');
+      showToast('Katalog tersimpan, tetapi kategori belum tersimpan ke server. Periksa koneksi internet, lalu simpan kembali.', 'warning');
     }
 
     setProducts(normalized);
@@ -777,9 +780,9 @@ export default function App() {
     if (id) {
       const updated = products.map((p) => (p.id === id ? { ...prodData, id, businessType: currentBType, merchantId: currentMId } : p));
       const persisted = await syncProductsToFirebase(updated, currentMId, currentBType);
-    if (!persisted) { showToast('Gagal menyimpan katalog ke cloud. Data lokal tidak diubah.', 'error'); return; }
+    if (!persisted) { showToast('Data Produk & Jasa belum tersimpan ke server dan data di perangkat ini tidak diubah. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setProducts(updated);
-    showToast('Katalog berhasil diperbarui!', 'success');
+    showToast('Produk atau jasa berhasil diperbarui.', 'success');
     } else {
       const newProduct: ProductItem = {
         ...prodData,
@@ -789,9 +792,9 @@ export default function App() {
       };
       const updated = [...products, newProduct];
       const persisted = await syncProductsToFirebase(updated, currentMId, currentBType);
-    if (!persisted) { showToast('Gagal menyimpan katalog ke cloud. Data lokal tidak diubah.', 'error'); return; }
+    if (!persisted) { showToast('Data Produk & Jasa belum tersimpan ke server dan data di perangkat ini tidak diubah. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setProducts(updated);
-    showToast('Katalog baru berhasil ditambahkan!', 'success');
+    showToast('Produk atau jasa baru berhasil ditambahkan.', 'success');
     }
   };
 
@@ -801,9 +804,9 @@ export default function App() {
     const currentBType = settings.businessType;
     const updated = products.map((p) => (p.id === id ? { ...p, deleted: true } : p));
     const persisted = await syncProductsToFirebase(updated, currentMId, currentBType);
-    if (!persisted) { showToast('Gagal menyimpan katalog ke cloud. Data lokal tidak diubah.', 'error'); return; }
+    if (!persisted) { showToast('Data Produk & Jasa belum tersimpan ke server dan data di perangkat ini tidak diubah. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setProducts(updated);
-    showToast('Katalog berhasil dinonaktifkan.', 'info');
+    showToast('Produk atau jasa berhasil dinonaktifkan.', 'info');
   };
 
   // Expense CRUD
@@ -820,9 +823,9 @@ export default function App() {
     };
     const updated = [...expenses, newExp];
     const persisted = await syncExpensesToFirebase(updated, currentMId, currentBType);
-    if (!persisted) { showToast('Gagal menyimpan perubahan pengeluaran ke cloud.', 'error'); return; }
+    if (!persisted) { showToast('Perubahan pengeluaran belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setExpenses(updated);
-    showToast('Catatan pengeluaran berhasil disimpan.', 'success');
+    showToast('Pengeluaran berhasil disimpan.', 'success');
   };
 
   const handleUpdateExpense = async (exp: Expense) => {
@@ -832,9 +835,9 @@ export default function App() {
 
     const updated = expenses.map((e) => (String(e.id) === String(exp.id) ? exp : e));
     const persisted = await syncExpensesToFirebase(updated, currentMId, currentBType);
-    if (!persisted) { showToast('Gagal menyimpan perubahan pengeluaran ke cloud.', 'error'); return; }
+    if (!persisted) { showToast('Perubahan pengeluaran belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setExpenses(updated);
-    showToast('Catatan pengeluaran diperbarui.', 'success');
+    showToast('Pengeluaran berhasil diperbarui.', 'success');
   };
 
   const handleDeleteExpense = async (id: string | number) => {
@@ -844,7 +847,7 @@ export default function App() {
 
     const updated = expenses.filter((e) => String(e.id) !== String(id));
     const persisted = await syncExpensesToFirebase(updated, currentMId, currentBType);
-    if (!persisted) { showToast('Gagal menyimpan perubahan pengeluaran ke cloud.', 'error'); return; }
+    if (!persisted) { showToast('Perubahan pengeluaran belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setExpenses(updated);
     showToast('Pengeluaran berhasil dihapus.', 'info');
   };
@@ -856,9 +859,9 @@ export default function App() {
     const currentBType = settings.businessType;
 
     const persisted = await syncPettyCashToFirebase(amount, currentMId, currentBType);
-    if (!persisted) { showToast('Gagal menyimpan modal awal kasir ke cloud.', 'error'); return; }
+    if (!persisted) { showToast('Modal Awal belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setPettyCash(amount);
-    showToast('Modal awal kasir berhasil diperbarui!', 'success');
+    showToast('Modal Awal berhasil diperbarui.', 'success');
   };
 
   useEffect(() => {
@@ -873,7 +876,7 @@ export default function App() {
 
     if (id) {
       updated = customers.map((c) => (c.id === id ? { ...customerData, id } : c));
-      showToast('Data customer berhasil diperbarui!', 'success');
+      showToast('Data pelanggan berhasil diperbarui.', 'success');
     } else {
       const newCustomer: Customer = {
         ...customerData,
@@ -883,11 +886,11 @@ export default function App() {
         totalSpent: customerData.totalSpent || 0,
       };
       updated = [newCustomer, ...customers];
-      showToast('Customer baru berhasil didaftarkan!', 'success');
+      showToast('Pelanggan baru berhasil didaftarkan.', 'success');
     }
 
     const persisted = await syncCustomersToFirebase(currentMId, updated);
-    if (!persisted) { showToast('Gagal menyimpan data customer ke cloud.', 'error'); return; }
+    if (!persisted) { showToast('Data pelanggan belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setCustomers(updated);
     };
 
@@ -896,9 +899,9 @@ export default function App() {
     if (!currentMId) return;
     const updated = customers.filter((c) => c.id !== id);
     const persisted = await syncCustomersToFirebase(currentMId, updated);
-    if (!persisted) { showToast('Gagal menyimpan data customer ke cloud.', 'error'); return; }
+    if (!persisted) { showToast('Data pelanggan belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setCustomers(updated);
-    showToast('Data customer berhasil dihapus.', 'info');
+    showToast('Data pelanggan berhasil dihapus.', 'info');
   };
 
   const handleToggleMembership = async (id: string) => {
@@ -916,9 +919,9 @@ export default function App() {
       return c;
     });
     const persisted = await syncCustomersToFirebase(currentMId, updated);
-    if (!persisted) { showToast('Gagal menyimpan data customer ke cloud.', 'error'); return; }
+    if (!persisted) { showToast('Data pelanggan belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setCustomers(updated);
-    showToast('Status membership customer diperbarui!', 'success');
+    showToast('Status Member pelanggan diperbarui.', 'success');
   };
 
   // History Actions
@@ -928,7 +931,7 @@ export default function App() {
     // Lewat handleSelectTab agar PIN Portal Transaksi / Kasir tetap diminta
     // bila halaman Kasir dikunci; pesanan tetap termuat di keranjang.
     handleSelectTab('pos');
-    showToast(`Memuat pesanan #${order.id} ke keranjang kasir.`, 'info');
+    showToast(`Pesanan #${order.id} dimuat ke keranjang Kasir.`, 'info');
   };
 
   const handleCancelOrder = async (orderId: string) => {
@@ -939,7 +942,7 @@ export default function App() {
     const orderToCancel = orders.find((o) => o.id === orderId);
     const updated = orders.map((o) => (o.id === orderId ? { ...o, status: 'batal' as const } : o));
     const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
-    if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
+    if (!persisted) { showToast('Perubahan pesanan belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setOrders(updated);
     // Bila order yang dibatalkan tadinya selesai (stoknya sudah berkurang),
     // kembalikan stok sejumlah qty yang dulu terjual. Order pending/batal
@@ -950,13 +953,13 @@ export default function App() {
       if (updatedProducts !== products) {
         const stockPersisted = await syncProductsToFirebase(updatedProducts, currentMId, currentBType);
         if (!stockPersisted) {
-          showToast('Pesanan dibatalkan, tetapi stok gagal dikembalikan ke cloud. Periksa stok di Produk & Jasa.', 'warning');
+          showToast('Pesanan dibatalkan, tetapi stok belum dikembalikan di server. Periksa koneksi internet dan stok di Produk & Jasa.', 'warning');
         } else {
           setProducts(updatedProducts);
         }
       }
     }
-    showToast('Status pesanan dibatalkan.', 'warning');
+    showToast('Pesanan berhasil dibatalkan.', 'warning');
   };
 
   const handleDeleteOrderPermanently = async (orderId: string) => {
@@ -967,7 +970,7 @@ export default function App() {
     const orderToDelete = orders.find((o) => o.id === orderId);
     const updated = orders.filter((o) => o.id !== orderId);
     const persisted = await syncOrdersToFirebase(updated, currentMId, currentBType, { onWarning: (message) => showToast(message, 'warning') });
-    if (!persisted) { showToast('Gagal menyimpan transaksi ke cloud. Transaksi tidak diselesaikan.', 'error'); return; }
+    if (!persisted) { showToast('Perubahan pesanan belum tersimpan ke server. Periksa koneksi internet, lalu coba lagi.', 'error'); return; }
     setOrders(updated);
     // Hapus permanen order selesai = penjualan dianggap tidak pernah terjadi,
     // jadi stok dikembalikan seperti saat pembatalan.
@@ -977,7 +980,7 @@ export default function App() {
       if (updatedProducts !== products) {
         const stockPersisted = await syncProductsToFirebase(updatedProducts, currentMId, currentBType);
         if (!stockPersisted) {
-          showToast('Pesanan dihapus, tetapi stok gagal dikembalikan ke cloud. Periksa stok di Produk & Jasa.', 'warning');
+          showToast('Pesanan dihapus, tetapi stok belum dikembalikan di server. Periksa koneksi internet dan stok di Produk & Jasa.', 'warning');
         } else {
           setProducts(updatedProducts);
         }
@@ -985,11 +988,6 @@ export default function App() {
     }
     showToast('Pesanan dihapus secara permanen.', 'info');
   };
-
-  // App splash screen is shown on every fresh app entry.
-  if (splashVisible) {
-    return <AppSplash />;
-  }
 
   // If merchant is not logged in, render Merchant Login screen
   if (!merchant) {
@@ -1009,6 +1007,10 @@ export default function App() {
     <div className="flex h-[100dvh] w-screen overflow-hidden bg-slate-50 font-sans select-none">
       {/* Toast Alert System */}
       <Toast toasts={toasts} onDismiss={dismissToast} />
+
+      {paymentSuccess && (
+        <PaymentSuccessOverlay info={paymentSuccess} onClose={() => setPaymentSuccess(null)} />
+      )}
 
       {/* Hidden Print Receipt Template */}
       <PrintReceipt order={receiptOrder} settings={settings} />
@@ -1037,7 +1039,7 @@ export default function App() {
               type="button"
               onClick={() => setSidebarOpen(true)}
               className="p-1.5 -ml-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-colors"
-              title="Buka Menu"
+              title="Buka menu"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -1046,7 +1048,7 @@ export default function App() {
                 {settings.storeName}
               </span>
               <span className="text-[10px] text-blue-300 font-bold uppercase">
-                {activeTab} • Shift {settings.activeShift}
+                {({ pos: 'Kasir', history: 'Riwayat Pesanan', customers: 'Data Pelanggan', expenses: 'Pengeluaran', revenue: 'Omzet', extract: 'Ekstrak Data', inventory: 'Produk & Jasa', staff: 'Karyawan & Shift', printer: 'Printer', settings: 'Pengaturan', admin: 'Admin Kontrol' } as Record<string, string>)[activeTab] || activeTab} • Shift {settings.activeShift}
               </span>
             </div>
           </div>
@@ -1055,13 +1057,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleSelectTab('printer')}
+              title="Printer"
+              aria-label="Printer"
               className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all border ${
                 activeTab === 'printer' 
                   ? 'bg-blue-600 text-white border-blue-600' 
                   : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
               }`}
             >
-              🖨️
+              <Printer className="w-4 h-4" />
             </button>
             <button
               type="button"
@@ -1090,9 +1094,10 @@ export default function App() {
             onCancelEditOrder={() => {
               setEditingOrder(null);
               setCart([]);
-              showToast('Batal edit pesanan.', 'info');
+              showToast('Perubahan pesanan dibatalkan.', 'info');
             }}
             onShowToast={showToast}
+            merchantId={merchantId}
           />
         )}
 
@@ -1175,6 +1180,7 @@ export default function App() {
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             onShowToast={showToast}
+            merchantId={merchantId}
           />
         )}
 
@@ -1202,7 +1208,7 @@ export default function App() {
                   {
                     id: 'test-1',
                     name: 'Koneksi Printer Berhasil',
-                    category: 'Test',
+                    category: 'Uji Coba',
                     price: 15000,
                     qty: 1,
                     type: 'service',
@@ -1245,7 +1251,7 @@ export default function App() {
                   {tabAuthModal.title}
                 </h3>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  Masukkan PIN / Sandi untuk melanjutkan
+                  Masukkan PIN untuk melanjutkan
                 </p>
               </div>
             </div>
@@ -1261,7 +1267,7 @@ export default function App() {
                       setEnteredTabPin(e.target.value);
                       setTabPinError(null);
                     }}
-                    placeholder="Masukkan PIN..."
+                    placeholder="Masukkan PIN…"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                   <button
@@ -1273,7 +1279,7 @@ export default function App() {
                   </button>
                 </div>
                 {tabPinError && (
-                  <p className="text-[11px] font-bold text-blue-600 mt-1.5 animate-shake">
+                  <p className="text-[11px] font-bold text-red-600 mt-1.5 animate-shake">
                     {tabPinError}
                   </p>
                 )}

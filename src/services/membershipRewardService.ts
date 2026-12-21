@@ -3,7 +3,7 @@ import { Customer, MembershipReward, MembershipRewardType, StoreSettings } from 
 /** Legacy rewards are only a migration fallback for existing barbershop accounts. */
 export const LEGACY_BARBERSHOP_REWARDS: MembershipReward[] = [
   { id: 'legacy-discount50', name: 'Diskon 50%', type: 'percentage', requiredVisits: 5, value: 50, description: 'Diskon 50% setelah 5 kunjungan.', active: true },
-  { id: 'legacy-freeHaircut', name: 'Cukur Gratis', type: 'percentage', requiredVisits: 10, value: 100, description: 'Gratis setelah 10 kunjungan.', active: true },
+  { id: 'legacy-freeHaircut', name: 'Cukur Gratis', type: 'percentage', requiredVisits: 10, value: 100, description: 'Cukur gratis setelah 10 kunjungan.', active: true },
 ];
 
 export function getMembershipRewards(settings?: StoreSettings | null): MembershipReward[] {

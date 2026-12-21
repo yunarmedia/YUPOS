@@ -1,8 +1,9 @@
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { onAuthStateChanged } from 'firebase/auth';
 import App from './App.tsx';
 import { AuthBootstrap } from './components/AuthBootstrap';
+import { SplashScreen } from './components/SplashScreen';
 import { UpdateNotice } from './components/UpdateNotice';
 import { auth } from './config/firebase';
 import { hydrateMerchantDataFromFirebase } from './services/merchantCloudHydration';
@@ -108,7 +109,7 @@ function installYuposConfirmBridge() {
     if (bypassNextConfirm) return;
     const target = event.target as HTMLElement | null; const button = target?.closest('button') as HTMLButtonElement | null; if (!button) return;
 
-    if ((button.textContent || '').trim() === '🖨️') {
+    if ((button.textContent || '').trim() === '🖨️' || button.title === 'Printer') {
       const pin = readPortalPins().printer || '';
       if (pin) { event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation(); openPin('Otorisasi Printer', pin, () => button.click()); return; }
     }
@@ -127,9 +128,6 @@ function installYuposConfirmBridge() {
 installYuposConfirmBridge();
 
 async function bootstrapYupos() {
-  const rootElement = document.getElementById('root');
-  if (!rootElement) throw new Error('YUPOS root element (#root) was not found.');
-
   let unsubscribe: (() => void) | null = null;
   try {
     await new Promise<void>((resolve) => {
@@ -152,14 +150,73 @@ async function bootstrapYupos() {
   } finally {
     unsubscribe?.();
   }
-
-  createRoot(rootElement).render(<StrictMode><AuthBootstrap><UpdateNotice /><App /></AuthBootstrap></StrictMode>);
 }
 
-void bootstrapYupos();
+// Boot (auth pertama + hydrate + flush sinkron tertunda) berjalan sekali,
+// di belakang splash. Splash dirender sejak frame pertama agar tidak ada
+// layar kosong selama proses itu; app baru di-mount di bawah splash setelah
+// boot selesai, dan splash fade-out setelah verifikasi lisensi awal
+// AuthBootstrap selesai + minimum tampil terpenuhi. Splash tidak pernah
+// tampil ulang setelah itu (navigasi tab, login/logout, cek lisensi berkala).
+const bootStartedAt = performance.now();
+let bootPromise: Promise<void> | null = null;
+function startBootstrap(): Promise<void> {
+  bootPromise ??= bootstrapYupos();
+  return bootPromise;
+}
+
+function BootShell() {
+  const [appMounted, setAppMounted] = useState(false);
+  const [gateDone, setGateDone] = useState(false);
+  const [splashPhase, setSplashPhase] = useState<'visible' | 'leaving' | 'gone'>('visible');
+
+  useEffect(() => {
+    let alive = true;
+    void startBootstrap().then(() => { if (alive) setAppMounted(true); });
+    return () => { alive = false; };
+  }, []);
+
+  // Pengaman: bila verifikasi lisensi awal tidak kunjung selesai (jaringan
+  // menggantung), splash tetap pergi dan layar checking AuthBootstrap yang
+  // tampil, sama seperti perilaku sebelum ada splash.
+  useEffect(() => {
+    if (!appMounted || gateDone) return;
+    const timer = window.setTimeout(() => setGateDone(true), 15000);
+    return () => window.clearTimeout(timer);
+  }, [appMounted, gateDone]);
+
+  useEffect(() => {
+    if (!appMounted || !gateDone) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const minimumMs = reducedMotion ? 400 : 900;
+    const waitMs = Math.max(0, minimumMs - (performance.now() - bootStartedAt));
+    const leaveTimer = window.setTimeout(() => setSplashPhase('leaving'), waitMs);
+    const goneTimer = window.setTimeout(
+      () => setSplashPhase('gone'),
+      waitMs + (reducedMotion ? 60 : 480),
+    );
+    return () => { window.clearTimeout(leaveTimer); window.clearTimeout(goneTimer); };
+  }, [appMounted, gateDone]);
+
+  return (
+    <>
+      {appMounted && (
+        <AuthBootstrap onInitialCheckDone={() => setGateDone(true)}>
+          <UpdateNotice />
+          <App />
+        </AuthBootstrap>
+      )}
+      {splashPhase !== 'gone' && <SplashScreen leaving={splashPhase === 'leaving'} />}
+    </>
+  );
+}
+
+const rootElement = document.getElementById('root');
+if (!rootElement) throw new Error('YUPOS root element (#root) was not found.');
+createRoot(rootElement).render(<StrictMode><BootShell /></StrictMode>);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=8', { updateViaCache: 'none' }).then((registration) => registration.update()).catch((error) => console.warn('YUPOS service worker registration failed:', error));
+    navigator.serviceWorker.register('./sw.js?v=9', { updateViaCache: 'none' }).then((registration) => registration.update()).catch((error) => console.warn('YUPOS service worker registration failed:', error));
   });
 }

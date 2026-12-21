@@ -70,19 +70,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !price) {
-      onShowToast('Harap lengkapi nama dan harga!', 'error');
+      onShowToast('Isi nama dan harga jual terlebih dahulu.', 'error');
       return;
     }
 
     const numPrice = parseInt(price, 10);
     if (isNaN(numPrice) || numPrice < 0) {
-      onShowToast('Harga tidak valid!', 'error');
+      onShowToast('Harga jual harus berupa angka 0 atau lebih.', 'error');
       return;
     }
 
     const numCost = costPrice.trim() === '' ? undefined : parseInt(costPrice, 10);
     if (numCost !== undefined && (isNaN(numCost) || numCost < 0)) {
-      onShowToast('Harga modal tidak valid!', 'error');
+      onShowToast('Harga modal harus berupa angka 0 atau lebih, atau kosongkan bila belum diketahui.', 'error');
       return;
     }
 
@@ -102,7 +102,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     );
 
     onShowToast(
-      editingId ? 'Produk/layanan berhasil diperbarui!' : 'Produk/layanan berhasil ditambahkan!',
+      editingId ? 'Produk atau layanan berhasil diperbarui.' : 'Produk atau layanan berhasil ditambahkan.',
       'success'
     );
     resetForm();
@@ -135,16 +135,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const handleExportCatalog = () => {
     try {
       exportCatalogWorkbook(products, settings.categories, settings.businessType);
-      onShowToast('Katalog Excel berhasil diunduh (.xlsx).', 'success');
+      onShowToast('Katalog berhasil diunduh sebagai file Excel (.xlsx).', 'success');
     } catch (error) {
       console.error('YUPOS catalog export failed:', error);
-      onShowToast('Gagal mengekspor katalog Excel.', 'error');
+      onShowToast('Katalog belum berhasil diekspor. Coba lagi beberapa saat.', 'error');
     }
   };
 
   const handleImportCatalog = async (file: File) => {
     if (!/\.(xlsx|xls)$/i.test(file.name)) {
-      onShowToast('Pilih file Excel (.xlsx / .xls).', 'error');
+      onShowToast('Pilih file Excel berformat .xlsx atau .xls.', 'error');
       return;
     }
     setIsImporting(true);
@@ -152,18 +152,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       const result = await importCatalogWorkbook(file, products, { businessType: settings.businessType, categories: settings.categories });
       const hasCategoryChanges = result.categories.length !== settings.categories.length || result.categories.some((category) => !settings.categories.includes(category));
       if (result.created === 0 && result.updated === 0 && !hasCategoryChanges) {
-        onShowToast(result.errors[0] || 'Tidak ada perubahan katalog yang valid untuk diimpor.', 'error');
+        onShowToast(result.errors[0] || 'Tidak ada perubahan katalog yang dapat diimpor. Periksa isi file Excel, lalu coba lagi.', 'error');
         return;
       }
       const persisted = await onSaveCatalog(result.products, result.categories);
       if (!persisted) return;
       onShowToast(
-        `Import selesai: ${result.created} dibuat, ${result.updated} diperbarui${result.skipped ? `, ${result.skipped} dilewati` : ''}${hasCategoryChanges ? ', kategori diperbarui' : ''}.`,
+        `Impor selesai: ${result.created} item ditambahkan, ${result.updated} item diperbarui${result.skipped ? `, ${result.skipped} baris dilewati` : ''}${hasCategoryChanges ? ', kategori diperbarui' : ''}.`,
         result.skipped ? 'warning' : 'success'
       );
     } catch (error) {
       console.error('YUPOS catalog import failed:', error);
-      onShowToast(error instanceof Error ? error.message : 'Gagal mengimpor katalog Excel.', 'error');
+      onShowToast(error instanceof Error ? error.message : 'Katalog belum berhasil diimpor. Periksa file Excel, lalu coba lagi.', 'error');
     } finally {
       setIsImporting(false);
       if (importInputRef.current) importInputRef.current.value = '';
@@ -186,7 +186,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           Manajemen Produk & Layanan
         </h2>
         <p className="text-xs text-slate-500 font-semibold mt-0.5">
-          Kelola katalog jasa layanan dan produk fisik yang dijual di kasir secara terpusat.
+          Kelola produk dan layanan yang dijual di kasir, termasuk harga jual, harga modal, dan stok.
         </p>
       </div>
 
@@ -195,14 +195,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600"><FileSpreadsheet className="w-5 h-5" /></div>
             <div>
-              <h3 className="text-sm font-black text-slate-900">Import / Export Katalog Excel</h3>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">Produk, Item/Menu, dan Kategori dalam satu workbook .xlsx.</p>
+              <h3 className="text-sm font-black text-slate-900">Impor dan Ekspor Katalog Excel</h3>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">Satu file Excel (.xlsx) berisi produk, item atau menu, dan kategori.</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             <input ref={importInputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleImportCatalog(file); }} />
-            <button type="button" onClick={() => importInputRef.current?.click()} disabled={isImporting} className="px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><UploadCloud className="w-3.5 h-3.5" />{isImporting ? 'Memproses...' : 'Import Excel'}</button>
-            <button type="button" onClick={handleExportCatalog} className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><Download className="w-3.5 h-3.5" />Export Excel</button>
+            <button type="button" onClick={() => importInputRef.current?.click()} disabled={isImporting} className="px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><UploadCloud className="w-3.5 h-3.5" />{isImporting ? 'Memproses' : 'Impor Excel'}</button>
+            <button type="button" onClick={handleExportCatalog} className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><Download className="w-3.5 h-3.5" />Ekspor Excel</button>
           </div>
         </div>
       </div>
@@ -212,7 +212,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 h-fit">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 className="font-extrabold text-sm text-slate-900">
-              {editingId ? 'Edit Produk / Layanan' : 'Tambah Produk / Jasa'}
+              {editingId ? 'Ubah Produk atau Layanan' : 'Tambah Produk atau Layanan'}
             </h3>
             {editingId && (
               <button
@@ -220,7 +220,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 onClick={resetForm}
                 className="text-xs text-blue-600 font-bold hover:underline"
               >
-                Batal Edit
+                Batal
               </button>
             )}
           </div>
@@ -229,7 +229,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {/* Type selector (Service vs Product) */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Jenis Item
+                Jenis
               </label>
               <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
                 <button
@@ -242,7 +242,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  Jasa / Layanan
+                  Layanan
                 </button>
                 <button
                   type="button"
@@ -254,21 +254,21 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   }`}
                 >
                   <Store className="w-3.5 h-3.5" />
-                  Barang / Fisik
+                  Produk Fisik
                 </button>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Nama Layanan / Produk
+                Nama Produk atau Layanan
               </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Contoh: Potong Rambut Fade / Minyak Goreng"
+                placeholder="Contoh: Potong Rambut, Minyak Goreng"
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -307,14 +307,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Harga Modal (Rp) (Opsional)
+                Harga Modal (Rp, opsional)
               </label>
               <input
                 type="number"
                 min="0"
                 value={costPrice}
                 onChange={(e) => setCostPrice(e.target.value)}
-                placeholder="Biaya pokok per unit, boleh dikosongkan"
+                placeholder="Biaya pokok per item, boleh dikosongkan"
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <p className="text-[10px] text-slate-400 font-medium mt-1">
@@ -325,7 +325,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {type === 'product' && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Jumlah Stok (Opsional)
+                  Jumlah Stok (opsional)
                 </label>
                 <input
                   type="number"
@@ -340,7 +340,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Peran Petugas Penanggung Jawab
+                Petugas Penanggung Jawab
               </label>
               <select
                 value={reqStaffRole || roles[0]}
@@ -364,8 +364,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 onChange={(e) => setAvailable(e.target.value === 'true')}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="true">Tersedia (Ready)</option>
-                <option value="false">Habis / Tidak Tersedia</option>
+                <option value="true">Tersedia</option>
+                <option value="false">Tidak Tersedia</option>
               </select>
             </div>
 
@@ -373,7 +373,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               type="submit"
               className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
             >
-              {editingId ? 'Simpan Perubahan' : 'Simpan Produk / Jasa'}
+              {editingId ? 'Simpan Perubahan' : 'Simpan Produk atau Layanan'}
             </button>
           </form>
         </div>
@@ -387,7 +387,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 type="text"
                 value={searchKw}
                 onChange={(e) => setSearchKw(e.target.value)}
-                placeholder="Cari nama menu / layanan..."
+                placeholder="Cari nama produk, layanan, atau kategori"
                 className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -400,7 +400,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {filteredProducts.length === 0 ? (
               <div className="p-12 text-center text-slate-400">
                 <Tag className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-1" />
-                <p className="text-xs font-bold text-slate-500">Tidak ada produk ditemukan.</p>
+                <p className="text-xs font-bold text-slate-500">Belum ada produk atau layanan yang cocok. Tambah item baru atau ubah kata kunci pencarian.</p>
               </div>
             ) : (
               <table className="w-full text-left text-xs border-collapse">
@@ -408,8 +408,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <tr className="bg-slate-50 text-slate-500 uppercase tracking-wider font-extrabold text-[10px] border-b border-slate-200">
                     <th className="p-3">Nama & Jenis</th>
                     <th className="p-3">Kategori</th>
-                    <th className="p-3">Harga</th>
-                    <th className="p-3">Modal</th>
+                    <th className="p-3">Harga Jual</th>
+                    <th className="p-3">Harga Modal</th>
                     <th className="p-3">Stok</th>
                     <th className="p-3">Status</th>
                     <th className="p-3 text-right">Aksi</th>
@@ -429,12 +429,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                   : 'bg-emerald-100 text-emerald-700'
                               }`}
                             >
-                              {isService ? 'JASA' : 'BARANG'}
+                              {isService ? 'Layanan' : 'Produk'}
                             </span>
                             <span className="font-bold text-slate-900">{p.name}</span>
                           </div>
                           <span className="text-[10px] text-slate-400 block mt-0.5">
-                            Petugas: {p.reqStaffRole} {p.stock !== undefined ? `| Stok: ${p.stock}` : ''}
+                            Petugas: {p.reqStaffRole}
                           </span>
                         </td>
                         <td className="p-3 font-semibold text-slate-600">{p.category}</td>
@@ -467,19 +467,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <button
                               onClick={() => startEdit(p)}
                               className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                              title="Edit item"
+                              title="Ubah item"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => {
-                                if (confirm(`Hapus "${p.name}"?`)) {
+                                if (confirm(`Nonaktifkan "${p.name}" dari katalog? Item ini tidak akan tampil di kasir.`)) {
                                   onDeleteProduct(p.id);
-                                  onShowToast('Produk dihapus!', 'info');
+                                  onShowToast('Item dinonaktifkan dari katalog.', 'info');
                                 }
                               }}
                               className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 hover:text-blue-700"
-                              title="Hapus item"
+                              title="Nonaktifkan item"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

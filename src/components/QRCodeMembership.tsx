@@ -34,7 +34,7 @@ export const QRCodeMembership: React.FC<QRCodeMembershipProps> = ({ value, size 
     <div
       className={`bg-white ${className}`}
       style={{ width: size, height: size, padding: 0 }}
-      aria-label="QR Membership YUPOS"
+      aria-label="QR Kartu Member YUPOS"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );

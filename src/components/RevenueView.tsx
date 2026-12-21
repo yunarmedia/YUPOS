@@ -137,6 +137,9 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
     }).format(num);
   };
 
+  const paymentLabel = (payment: string) =>
+    payment === 'Cash' ? 'Tunai' : payment === 'QRIS' ? 'QRIS / Transfer' : payment === 'Shopeefood' ? 'ShopeeFood' : payment === 'Gofood' ? 'GoFood' : payment === 'Grabfood' ? 'GrabFood' : payment;
+
   // Item terjual hari ini (hanya order selesai pada tanggal terpilih).
   const itemSales = useMemo(
     () =>
@@ -165,9 +168,9 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
       setShowItemSalesPinModal(false);
       setItemSalesPinInput('');
       setItemSalesPinError(null);
-      onShowToast('Laporan item terjual dibuka!', 'success');
+      onShowToast('Laporan item terjual dibuka.', 'success');
     } else {
-      setItemSalesPinError('PIN / Sandi salah.');
+      setItemSalesPinError('PIN salah. Periksa kembali, lalu coba lagi.');
     }
   };
 
@@ -184,11 +187,11 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
   const handleSavePetty = () => {
     const val = Number(pettyCashInput) || 0;
     onSavePettyCash(val);
-    onShowToast('Modal awal (petty cash) berhasil diperbarui!', 'success');
+    onShowToast('Modal Awal berhasil diperbarui.', 'success');
   };
 
   const formatReportRp = (num: number) => {
-    return `Rp. ${Math.round(num).toLocaleString('id-ID')}`;
+    return `Rp${Math.round(num).toLocaleString('id-ID')}`;
   };
 
   // Generate WA formatted report
@@ -199,28 +202,28 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
     const year = parts[0] || '2026';
     const dateFormatted = `${day}/${month}/${year}`;
 
-    let report = `*OMZET TGL ${dateFormatted}*\n\n`;
-    report += `CASH: ${formatReportRp(stats.totalCash)}\n`;
-    report += `QRIS: ${formatReportRp(stats.totalQris)}\n`;
-    report += `TOTAL: ${formatReportRp(stats.totalCash + stats.totalQris)}\n`;
+    let report = `*Omzet Tanggal ${dateFormatted}*\n\n`;
+    report += `Tunai: ${formatReportRp(stats.totalCash)}\n`;
+    report += `QRIS / Transfer: ${formatReportRp(stats.totalQris)}\n`;
+    report += `Total: ${formatReportRp(stats.totalCash + stats.totalQris)}\n`;
     report += `__________________________\n`;
-    report += `CASH: ${formatReportRp(stats.totalCash)}\n`;
-    report += `PETTY CASH: ${formatReportRp(pettyCash)}\n`;
-    report += `TOTAL CASH: ${formatReportRp(stats.totalDrawerCash)}\n`;
+    report += `Tunai: ${formatReportRp(stats.totalCash)}\n`;
+    report += `Modal Awal: ${formatReportRp(pettyCash)}\n`;
+    report += `Total Uang Tunai: ${formatReportRp(stats.totalDrawerCash)}\n`;
     report += `__________________________\n`;
-    report += `*PENGELUARAN*\n\n`;
+    report += `*Pengeluaran*\n\n`;
 
     if (stats.dayExpenses.length === 0) {
-      report += `# Tidak ada pengeluaran  : Rp. 0\n`;
+      report += `# Tidak ada pengeluaran: Rp0\n`;
     } else {
       stats.dayExpenses.forEach((e) => {
         report += `# ${e.name}  : ${formatReportRp(e.amount)}\n`;
       });
     }
 
-    report += `TOTAL KELUAR: ${formatReportRp(stats.totalExpenses)}\n`;
+    report += `Total Pengeluaran: ${formatReportRp(stats.totalExpenses)}\n`;
     report += `_________________________\n`;
-    report += `SISA CASH (FISIK LACI): ${formatReportRp(stats.physicalCashRemaining)}\n\n`;
+    report += `Sisa Uang Laci: ${formatReportRp(stats.physicalCashRemaining)}\n\n`;
     report += `*(${formatReportRp(stats.physicalCashRemaining)})*`;
 
     return report;
@@ -229,8 +232,8 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
   const handleCopyReport = () => {
     const text = generateReportText();
     navigator.clipboard.writeText(text).then(
-      () => onShowToast('Laporan berhasil disalin ke clipboard!', 'success'),
-      () => onShowToast('Gagal menyalin laporan', 'error')
+      () => onShowToast('Laporan berhasil disalin. Tempel laporan di WhatsApp atau aplikasi lain.', 'success'),
+      () => onShowToast('Laporan belum dapat disalin. Coba lagi.', 'error')
     );
   };
 
@@ -239,17 +242,17 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
 
     // Sheet 1: Orders
     const ordersData: any[] = [
-      ['LAPORAN TRANSAKSI', settings.storeName],
+      ['Laporan Transaksi', settings.storeName],
       ['Tanggal', targetDateFormatted || selectedDate],
       [],
-      ['ID Pesanan', 'Waktu', 'Pelanggan / Meja / Kursi', 'Rincian Item', 'Shift', 'Metode Bayar', 'Total'],
+      ['ID Pesanan', 'Waktu', 'Pelanggan / Meja / Kursi', 'Rincian Item', 'Shift', 'Metode Pembayaran', 'Total'],
     ];
 
     orders
       .filter((o) => o.status === 'selesai' && (o.date === selectedDate || o.date === targetDateFormatted))
       .forEach((o) => {
         const itemStr = o.items.map((i) => `${i.name} (x${i.qty})${i.assignedTo ? ` [${i.assignedTo}]` : ''}`).join(', ');
-        ordersData.push([o.id, o.time, o.customer, itemStr, `Shift ${o.shift}`, o.payment, o.total]);
+        ordersData.push([o.id, o.time, o.customer, itemStr, `Shift ${o.shift}`, paymentLabel(o.payment), o.total]);
       });
 
     const wsOrders = XLSX.utils.aoa_to_sheet(ordersData);
@@ -257,7 +260,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
 
     // Sheet 2: Expenses
     const expenseData: any[] = [
-      ['LAPORAN PENGELUARAN', settings.storeName],
+      ['Laporan Pengeluaran', settings.storeName],
       ['Tanggal', targetDateFormatted || selectedDate],
       [],
       ['Kategori', 'Metode Pembayaran', 'Keterangan', 'Nominal (Rp)'],
@@ -272,10 +275,10 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
 
     // Sheet 3: Item Terjual (hanya order selesai pada tanggal terpilih)
     const itemSalesData: any[] = [
-      ['LAPORAN ITEM TERJUAL', settings.storeName],
+      ['Laporan Item Terjual', settings.storeName],
       ['Tanggal', targetDateFormatted || selectedDate],
       [],
-      ['Menu/Item', 'Kategori', 'Harga Satuan', 'Qty Terjual', 'Total', 'Jumlah Transaksi', 'Modal Satuan', 'Total Modal', 'Sisa Stok'],
+      ['Menu / Item', 'Kategori', 'Harga Satuan', 'Jumlah Terjual', 'Total', 'Jumlah Transaksi', 'Harga Modal Satuan', 'Total Harga Modal', 'Sisa Stok'],
     ];
 
     itemSales.forEach((r) => {
@@ -293,14 +296,14 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
     });
 
     itemSalesData.push([]);
-    itemSalesData.push(['TOTAL ITEM TERJUAL', '', '', itemSalesTotals.totalQty, itemSalesTotals.totalRevenue, '', '', itemSalesTotals.hasCost ? itemSalesTotals.totalCost : '-', '']);
-    itemSalesData.push(['JUMLAH MENU/ITEM BERBEDA', itemSales.length]);
+    itemSalesData.push(['Total Item Terjual', '', '', itemSalesTotals.totalQty, itemSalesTotals.totalRevenue, '', '', itemSalesTotals.hasCost ? itemSalesTotals.totalCost : '-', '']);
+    itemSalesData.push(['Jumlah Menu / Item Berbeda', itemSales.length]);
 
     const wsItemSales = XLSX.utils.aoa_to_sheet(itemSalesData);
     XLSX.utils.book_append_sheet(wb, wsItemSales, 'Item Terjual');
 
     XLSX.writeFile(wb, `Laporan_Omzet_${settings.storeName.replace(/\s+/g, '_')}_${selectedDate}.xlsx`);
-    onShowToast('File Excel berhasil diunduh!', 'success');
+    onShowToast('File Excel berhasil diunduh.', 'success');
   };
 
   const handleShareWA = () => {
@@ -317,7 +320,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
             Laporan Omzet & Arus Kas
           </h2>
           <p className="text-xs text-slate-500 font-semibold mt-0.5">
-            Rekap transaksi kasir, rincian shift, dan rekonsiliasi kas fisik harian.
+            Rekap transaksi, rincian Shift, dan pencocokan uang tunai di laci setiap hari.
           </p>
         </div>
 
@@ -342,7 +345,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
           <Coins className="w-4 h-4 text-amber-500" />
-          Modal Awal Kasir (Petty Cash) & Export Laporan
+          Modal Awal dan Ekspor Laporan
         </h3>
 
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
@@ -351,14 +354,14 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               type="number"
               value={pettyCashInput}
               onChange={(e) => setPettyCashInput(e.target.value)}
-              placeholder="Input modal awal (Rp)..."
+              placeholder="Masukkan Modal Awal (Rp)…"
               className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <button
               onClick={handleSavePetty}
               className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black transition-all shrink-0"
             >
-              Simpan Modal
+              Simpan Modal Awal
             </button>
           </div>
 
@@ -368,14 +371,14 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               className="flex-1 sm:flex-none px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
             >
               <Copy className="w-3.5 h-3.5" />
-              Copy Teks WA
+              Salin Teks WhatsApp
             </button>
             <button
               onClick={handleDownloadExcel}
               className="flex-1 sm:flex-none px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              Download Excel
+              Unduh Excel
             </button>
             {onNavigateToExtract && (
               <button
@@ -383,7 +386,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
                 className="flex-1 sm:flex-none px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
               >
                 <Layers className="w-3.5 h-3.5" />
-                Ekstrak Data (Spreadsheet)
+                Ekstrak Data
               </button>
             )}
             <button
@@ -391,20 +394,20 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               className="flex-1 sm:flex-none px-3.5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
             >
               <Share2 className="w-3.5 h-3.5" />
-              Kirim WA
+              Kirim ke WhatsApp
             </button>
           </div>
         </div>
 
         <div className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg inline-block">
-          Modal Awal Tercatat: {formatRp(pettyCash)}
+          Modal Awal tercatat: {formatRp(pettyCash)}
         </div>
       </div>
 
       {/* KPI Highlight Cards - Ringkasan Harian Lengkap */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Total Omzet */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div className="yupos-revenue-hero bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider">Total Omzet Penjualan</span>
             <TrendingUp className="w-4 h-4 text-blue-600" />
@@ -414,7 +417,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               {formatRp(stats.grandTotal)}
             </div>
             <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
-              Cash: {formatRp(stats.totalCash)} | Non-Cash: {formatRp(stats.totalQris + stats.totalOnline)}
+              Tunai: {formatRp(stats.totalCash)} | Nontunai: {formatRp(stats.totalQris + stats.totalOnline)}
             </p>
           </div>
         </div>
@@ -422,7 +425,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
         {/* Total Pengeluaran per Hari */}
         <div className="bg-white rounded-2xl border border-red-200 bg-red-50/20 p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-blue-700 mb-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider">Total Pengeluaran / Hari</span>
+            <span className="text-[11px] font-extrabold uppercase tracking-wider">Total Pengeluaran Hari Ini</span>
             <DollarSign className="w-4 h-4 text-blue-600" />
           </div>
           <div>
@@ -430,7 +433,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               {formatRp(stats.totalExpenses)}
             </div>
             <p className="text-[10px] font-bold text-blue-700/80 mt-0.5">
-              {stats.dayExpenses.length} transaksi (Tunai: {formatRp(stats.cashExpenses)})
+              {stats.dayExpenses.length} catatan pengeluaran (tunai: {formatRp(stats.cashExpenses)})
             </p>
           </div>
         </div>
@@ -448,7 +451,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               {formatRp(stats.grandTotal - stats.totalExpenses)}
             </div>
             <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
-              Omzet Penjualan dikurangi Total Biaya
+              Omzet dikurangi total pengeluaran
             </p>
           </div>
         </div>
@@ -456,7 +459,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
         {/* Sisa Uang Kas Laci */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Sisa Uang Fisik Laci</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">Sisa Uang Laci</span>
             <Wallet className="w-4 h-4 text-blue-600" />
           </div>
           <div>
@@ -464,7 +467,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               {formatRp(stats.physicalCashRemaining)}
             </div>
             <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
-              Wajib ada di laci saat tutup kasir
+              Jumlah yang seharusnya ada di laci saat tutup kasir.
             </p>
           </div>
         </div>
@@ -481,7 +484,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               </div>
               <div>
                 <h4 className="font-extrabold text-sm text-slate-900">
-                  SHIFT 1 (Pagi - Siang)
+                  Shift 1 (Pagi - Siang)
                 </h4>
                 <p className="text-[11px] font-bold text-slate-400">
                   Kasir: {settings.shift1Name || 'Belum diatur'}
@@ -495,7 +498,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
 
           <div className="grid grid-cols-2 gap-2 pt-3 border-t border-dashed border-slate-200 text-xs">
             <div className="p-2.5 bg-slate-50 rounded-xl">
-              <span className="text-slate-500 font-bold block text-[10px]">Tunai / Cash</span>
+              <span className="text-slate-500 font-bold block text-[10px]">Tunai</span>
               <strong className="text-slate-900 font-extrabold">{formatRp(stats.s1Cash)}</strong>
             </div>
             <div className="p-2.5 bg-slate-50 rounded-xl">
@@ -514,7 +517,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               </div>
               <div>
                 <h4 className="font-extrabold text-sm text-slate-900">
-                  SHIFT 2 (Sore - Malam)
+                  Shift 2 (Sore - Malam)
                 </h4>
                 <p className="text-[11px] font-bold text-slate-400">
                   Kasir: {settings.shift2Name || 'Belum diatur'}
@@ -528,7 +531,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
 
           <div className="grid grid-cols-2 gap-2 pt-3 border-t border-dashed border-slate-200 text-xs">
             <div className="p-2.5 bg-slate-50 rounded-xl">
-              <span className="text-slate-500 font-bold block text-[10px]">Tunai / Cash</span>
+              <span className="text-slate-500 font-bold block text-[10px]">Tunai</span>
               <strong className="text-slate-900 font-extrabold">{formatRp(stats.s2Cash)}</strong>
             </div>
             <div className="p-2.5 bg-slate-50 rounded-xl">
@@ -543,7 +546,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
       {stats.totalOnline > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <h4 className="font-extrabold text-sm text-slate-900 mb-3 flex items-center gap-2">
-            Pesanan Online & Delivery
+            Pesanan Online dan Pengantaran
           </h4>
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="p-3 bg-orange-50 rounded-xl border border-orange-200">
@@ -567,7 +570,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
             <Receipt className="w-4 h-4 text-emerald-600" />
-            Item Terjual Hari Ini
+            Item Terjual
             <span className="text-[11px] font-bold text-slate-400">
               {targetDateFormatted || selectedDate}
             </span>
@@ -579,10 +582,10 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
           ) : (
             <div className="flex gap-2 text-[11px] font-bold">
               <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg border border-emerald-200">
-                Total: {itemSalesTotals.totalQty} item terjual
+                Total terjual: {itemSalesTotals.totalQty} item
               </span>
               <span className="px-2.5 py-1 bg-slate-50 text-slate-700 rounded-lg border border-slate-200">
-                Omzet item: {formatRp(itemSalesTotals.totalRevenue)}
+                Omzet item terjual: {formatRp(itemSalesTotals.totalRevenue)}
               </span>
             </div>
           )}
@@ -591,19 +594,19 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
           <div className={isItemSalesLocked ? 'blur-md select-none pointer-events-none' : ''} aria-hidden={isItemSalesLocked}>
         {itemSales.length === 0 ? (
           <p className="text-xs text-slate-400 py-4 text-center font-semibold">
-            Belum ada item terjual pada tanggal ini.
+            Belum ada item terjual pada tanggal ini. Pilih tanggal lain untuk melihat laporan item terjual.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold">
                 <tr>
-                  <th className="py-2.5 px-3">Menu/Item</th>
+                  <th className="py-2.5 px-3">Menu / Item</th>
                   <th className="py-2.5 px-3">Kategori</th>
-                  <th className="py-2.5 px-3 text-right">Harga</th>
-                  <th className="py-2.5 px-3 text-center">Qty Terjual</th>
+                  <th className="py-2.5 px-3 text-right">Harga Satuan</th>
+                  <th className="py-2.5 px-3 text-center">Jumlah Terjual</th>
                   <th className="py-2.5 px-3 text-right">Total</th>
-                  <th className="py-2.5 px-3 text-right">Modal</th>
+                  <th className="py-2.5 px-3 text-right">Harga Modal per Item</th>
                   <th className="py-2.5 px-3 text-center">Sisa Stok</th>
                 </tr>
               </thead>
@@ -626,7 +629,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               </tbody>
               <tfoot className="bg-slate-50 border-t border-slate-200 font-extrabold text-slate-900">
                 <tr>
-                  <td className="py-2.5 px-3" colSpan={3}>Total ({itemSales.length} menu/item)</td>
+                  <td className="py-2.5 px-3" colSpan={3}>Total ({itemSales.length} menu / item)</td>
                   <td className="py-2.5 px-3 text-center text-emerald-700">{itemSalesTotals.totalQty}</td>
                   <td className="py-2.5 px-3 text-right">{formatRp(itemSalesTotals.totalRevenue)}</td>
                   <td className="py-2.5 px-3 text-right">
@@ -639,9 +642,9 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
           </div>
         )}
         <p className="text-[10px] text-slate-400 font-semibold mt-2">
-          Total item dihitung dari harga satuan x qty (omzet kotor, tanpa alokasi diskon/PPN).
-          Modal diambil dari harga modal produk saat terjual (tampil '-' bila belum diisi);
-          sisa stok hanya untuk barang yang stoknya tercatat ('-' untuk jasa).
+          Total per item dihitung dari harga satuan × jumlah terjual dan belum memperhitungkan diskon atau PPN.
+          Harga Modal diambil dari harga modal produk saat terjual (tanda “-” berarti belum diisi);
+          Sisa Stok hanya untuk barang yang stoknya tercatat (tanda “-” untuk jasa).
         </p>
           </div>
           {isItemSalesLocked && (
@@ -653,8 +656,8 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               <span className="p-3 bg-amber-500/10 text-amber-600 rounded-2xl border border-amber-500/20">
                 <Lock className="w-6 h-6" />
               </span>
-              <span className="text-sm font-black text-slate-900">Laporan Penjualan per Item Terkunci</span>
-              <span className="text-xs font-semibold text-slate-500">Klik untuk membuka dengan PIN</span>
+              <span className="text-sm font-black text-slate-900">Laporan Item Terjual Terkunci</span>
+              <span className="text-xs font-semibold text-slate-500">Ketuk atau klik untuk membuka dengan PIN.</span>
             </button>
           )}
         </div>
@@ -671,7 +674,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
               <h3 className="font-black text-slate-900">Laporan Item Terjual Terkunci</h3>
             </div>
             <p className="text-xs text-slate-500 font-semibold mb-4">
-              Masukkan PIN Laporan Penjualan per Item yang diatur di Portal Otoritas untuk melihat laporan tanggal {targetDateFormatted || selectedDate}.
+              Masukkan PIN laporan item terjual yang diatur di Portal Otoritas Kontrol Admin untuk melihat laporan tanggal {targetDateFormatted || selectedDate}.
             </p>
             <form onSubmit={handleVerifyItemSalesPin} className="space-y-3">
               <input
@@ -679,7 +682,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
                 autoFocus
                 value={itemSalesPinInput}
                 onChange={(e) => { setItemSalesPinInput(e.target.value); setItemSalesPinError(null); }}
-                placeholder="Masukkan PIN"
+                placeholder="Masukkan PIN…"
                 className="w-full px-3.5 py-3 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
               {itemSalesPinError && <p className="text-xs font-bold text-red-600">{itemSalesPinError}</p>}
@@ -710,13 +713,13 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
             Rekap Akhir Keuangan
           </span>
           <h3 className="text-lg font-black tracking-tight">
-            Laporan Arus Kas & Sisa Laci Kasir
+            Laporan Arus Kas dan Sisa Uang Laci
           </h3>
         </div>
 
         <div className="space-y-2.5 text-xs sm:text-sm font-semibold max-w-xl mx-auto">
           <div className="flex justify-between items-center text-slate-300">
-            <span>Total Omzet Tunai (Cash):</span>
+            <span>Total Omzet Tunai:</span>
             <span className="font-black text-emerald-400 text-sm sm:text-base">
               {formatRp(stats.totalCash)}
             </span>
@@ -739,7 +742,7 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
           )}
 
           <div className="flex justify-between items-center text-white pt-2 border-t border-slate-800 font-extrabold text-sm sm:text-base">
-            <span>TOTAL OMZET KESELURUHAN:</span>
+            <span>Total Omzet Keseluruhan:</span>
             <span className="font-black text-red-400">
               {formatRp(stats.grandTotal)}
             </span>
@@ -749,10 +752,10 @@ export const RevenueView: React.FC<RevenueViewProps> = ({
             <div className="p-4 bg-slate-800/80 rounded-2xl border border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
               <div>
                 <span className="text-xs font-black text-emerald-400 uppercase tracking-wide block">
-                  SISA CASH FISIK DALAM LACI:
+                  Sisa Uang Laci:
                 </span>
                 <span className="text-[10px] text-slate-400">
-                  (Omzet Cash + Petty Cash - Pengeluaran Tunai)
+                  (Omzet tunai + Modal Awal - pengeluaran tunai)
                 </span>
               </div>
               <span className="text-xl sm:text-2xl font-black text-emerald-400">
