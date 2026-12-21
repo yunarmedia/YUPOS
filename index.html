@@ -5,20 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
     <title>YUPOS — One Pos For Everything</title>
     <meta name="description" content="YUPOS — One Pos For Everything. POS cashier premium untuk berbagai bidang usaha." />
-    <meta name="theme-color" content="#2563eb" />
+    <meta name="theme-color" content="#172554" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="YUPOS" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-    <link rel="icon" type="image/png" sizes="512x512" href="./assets/icon-512.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=6" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=6" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./assets/icon-512.png?v=6" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-192.png?v=6" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   </head>
   <body class="bg-slate-100 text-slate-900 antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div aria-hidden="true" style="position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(420px 320px at 88% -5%,rgba(250,204,21,.28),transparent 60%),linear-gradient(160deg,#1D4ED8,#1E3A8A 52%,#172554)">
+        <svg width="96" height="96" viewBox="0 0 256 256"><defs><linearGradient id="yupos-boot-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FACC15"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><path fill="url(#yupos-boot-g)" fill-rule="evenodd" d="M64 30 h128 a20 20 0 0 1 20 20 v146 l-14 16 l-14 -16 l-14 16 l-14 -16 l-14 16 l-14 -16 l-14 16 l-14 -16 l-14 16 l-14 -16 l-14 16 l-14 -16 V50 a20 20 0 0 1 20-20 Z M76 64 L112 110 v56 h32 v-56 l36-46 h-32 l-20 25 -20-25 Z"/></svg>
+      </div>
+    </div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

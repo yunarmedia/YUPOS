@@ -1,16 +1,25 @@
-/* YUPOS Premium UI Layer
- * iOS-inspired typography, hierarchy, controls and tactile interactions.
- * Loaded after the existing design system so it enhances without replacing
- * component-specific layouts.
+/* YUPOS Premium UI Layer — "karakter lama dipoles premium"
+ * Arah visual disetujui user dari preview screenshot (2026-12-21):
+ * gradasi biru brand + aksen kuning dipertahankan, ditambah kedalaman
+ * (shadow berlapis, glass, pijar radial), hierarki, dan target sentuh.
+ * Lapisan ini dimuat setelah index.css; hanya visual, tanpa mengubah
+ * layout fungsional maupun perilaku fitur apa pun.
  */
 
 :root {
-  --yupos-text: #111827;
-  --yupos-text-secondary: #667085;
-  --yupos-text-tertiary: #98a2b3;
-  --yupos-border-soft: rgba(15, 23, 42, 0.08);
+  --yupos-ink: #0f172a;
+  --yupos-brand: #2563eb;
+  --yupos-brand-strong: #1d4ed8;
+  --yupos-brand-deep: #172554;
+  --yupos-accent: #facc15;
+  --yupos-border-soft: rgba(15, 23, 42, 0.07);
   --yupos-card-radius: 20px;
-  --yupos-control-radius: 14px;
+  --yupos-shadow-card: 0 10px 24px rgba(30, 58, 138, 0.09);
+  --yupos-grad-brand: linear-gradient(135deg, #3b82f6, #1d4ed8 55%, #1e3a8a);
+  --yupos-grad-sidebar:
+    radial-gradient(230px 190px at 88% -5%, rgba(250, 204, 21, 0.3), transparent 60%),
+    radial-gradient(270px 250px at -20% 110%, rgba(56, 189, 248, 0.38), transparent 60%),
+    linear-gradient(165deg, #1d4ed8 0%, #1e3a8a 48%, #172554 100%);
 }
 
 html {
@@ -20,83 +29,226 @@ html {
 }
 
 body {
-  color: var(--yupos-text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
-  font-weight: 500;
-  letter-spacing: -0.012em;
+  color: var(--yupos-ink);
+  /* Font brand Plus Jakarta Sans (dimuat di index.html). Lapisan lama
+     menimpanya dengan font sistem; itu dikembalikan di sini. */
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #eef4fc, #e2ecf9);
 }
 
-/* Make the default text hierarchy visibly stronger without making the UI bulky. */
-p { font-weight: 500; }
-label { font-weight: 700; }
-button { font-weight: 700; letter-spacing: -0.012em; }
-input, select, textarea { font-weight: 600; letter-spacing: -0.01em; }
+h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; }
+button, nav, [role='button'] { -webkit-user-select: none; user-select: none; }
 
-h1, h2, h3, h4, h5, h6 {
-  color: #0f172a;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
+:focus-visible {
+  outline: 3px solid rgba(250, 204, 21, 0.85);
+  outline-offset: 2px;
 }
 
-h1 { font-weight: 850; }
-h2 { font-weight: 850; }
-h3 { font-weight: 800; }
-h4, h5, h6 { font-weight: 750; }
-
-/* Premium card language: softer borders, larger radius, restrained shadow. */
-.bg-white.rounded-2xl,
-.bg-white.rounded-3xl,
-.bg-slate-50.rounded-2xl,
-.bg-slate-50.rounded-3xl {
-  border-color: var(--yupos-border-soft);
-}
-
-/* iOS-like controls: clean surfaces, strong focus state, tactile press. */
 input, select, textarea {
-  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease, transform 120ms ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
-
 input:focus, select:focus, textarea:focus {
-  border-color: rgba(37, 99, 235, 0.45) !important;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.10) !important;
+  border-color: rgba(37, 99, 235, 0.5) !important;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12) !important;
   outline: none;
 }
-
 button {
-  transition: transform 120ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+  transition: transform 120ms ease, box-shadow 160ms ease, background-color 160ms ease,
+    border-color 160ms ease, opacity 160ms ease;
+}
+button:active:not(:disabled) { transform: scale(0.985); }
+button:disabled { cursor: not-allowed; }
+
+/* ---------- Sidebar: gradasi brand + pijar, menu aktif glass ---------- */
+.yupos-sidebar {
+  background: var(--yupos-grad-sidebar) !important;
+  border-right: 1px solid rgba(23, 37, 84, 0.6) !important;
+  scrollbar-color: rgba(147, 197, 253, 0.45) transparent;
+}
+.yupos-sidebar > div:first-child {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+}
+.yupos-sidebar nav button {
+  min-height: 46px;
+  border-radius: 14px;
+  color: #bfdbfe;
+}
+.yupos-sidebar nav button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.yupos-sidebar nav button.yupos-nav-active {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 22px rgba(2, 6, 23, 0.28) !important;
+  color: #fff !important;
+}
+.yupos-sidebar nav button.yupos-nav-active svg { color: #fde047 !important; }
+
+/* ---------- Header HP: gradasi brand, tombol 44px ---------- */
+.yupos-mobile-header {
+  background:
+    radial-gradient(210px 150px at 95% -30%, rgba(250, 204, 21, 0.36), transparent 60%),
+    linear-gradient(150deg, #1d4ed8, #172554) !important;
+  border-bottom: none !important;
+  box-shadow: 0 10px 26px rgba(23, 37, 84, 0.3) !important;
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+.yupos-mobile-header button { min-height: 44px; min-width: 44px; border-radius: 13px !important; }
+
+/* ---------- Workspace & kartu global ---------- */
+.yupos-workspace { background: linear-gradient(180deg, #eef4fc, #e2ecf9) !important; }
+.bg-white.rounded-2xl, .bg-white.rounded-3xl {
+  border-color: var(--yupos-border-soft);
+  box-shadow: var(--yupos-shadow-card);
 }
 
-button:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-button:disabled {
-  cursor: not-allowed;
-}
-
-/* Navigation and segmented controls feel closer to native iOS controls. */
-nav button {
+/* ---------- Kasir ---------- */
+.yupos-pos-shell { background: transparent !important; }
+.yupos-chip {
   min-height: 42px;
-  border-radius: 13px;
+  padding-left: 17px !important;
+  padding-right: 17px !important;
+  box-shadow: 0 4px 12px rgba(30, 58, 138, 0.06);
+}
+.yupos-chip.yupos-chip-active {
+  background: linear-gradient(135deg, #2563eb, #1e40af) !important;
+  border-color: transparent !important;
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.35);
+}
+.yupos-product-card {
+  border-radius: var(--yupos-card-radius) !important;
+  border-color: var(--yupos-border-soft) !important;
+  box-shadow: var(--yupos-shadow-card);
+  min-height: 128px;
+}
+.yupos-product-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(30, 58, 138, 0.15);
+  border-color: rgba(37, 99, 235, 0.35) !important;
+}
+.yupos-product-tile {
+  width: 44px; height: 44px; border-radius: 14px;
+  display: grid; place-items: center; margin-bottom: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  flex: none;
+}
+.yupos-product-tile svg { width: 22px; height: 22px; }
+.yupos-tile-a { background: linear-gradient(145deg, #dbeafe, #bfdbfe); color: #1d4ed8; }
+.yupos-tile-b { background: linear-gradient(145deg, #fef3c7, #fde68a); color: #b45309; }
+.yupos-tile-c { background: linear-gradient(145deg, #d1fae5, #a7f3d0); color: #047857; }
+.yupos-tile-d { background: linear-gradient(145deg, #ffe4e6, #fecdd3); color: #be123c; }
+.yupos-tile-e { background: linear-gradient(145deg, #ede9fe, #ddd6fe); color: #6d28d9; }
+.yupos-tile-f { background: linear-gradient(145deg, #ffedd5, #fed7aa); color: #c2410c; }
+.yupos-stock-badge {
+  font-size: 11px; font-weight: 700; color: #059669;
+  background: #ecfdf5; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+}
+.yupos-pos-cart { box-shadow: -16px 0 36px rgba(30, 58, 138, 0.08) !important; }
+.yupos-qty-stepper button { width: 36px !important; height: 36px !important; border-radius: 11px !important; }
+.yupos-pay-cash, .yupos-pay-qris {
+  min-height: 54px; border-radius: 16px !important; font-size: 13px !important;
+}
+.yupos-pay-qris {
+  background: var(--yupos-grad-brand) !important;
+  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.yupos-pay-cash {
+  background: linear-gradient(135deg, #10b981, #059669 60%, #047857) !important;
+  box-shadow: 0 14px 30px rgba(5, 150, 105, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.yupos-hold {
+  min-height: 48px; border-radius: 16px !important;
+  background: #fffbeb !important; color: #92400e !important;
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35);
 }
 
-/* Avoid accidental text selection while operating the cashier UI. */
-button, nav, [role="button"] {
-  -webkit-user-select: none;
-  user-select: none;
+/* ---------- Omzet: kartu hero gradasi ---------- */
+.yupos-revenue-hero {
+  background:
+    radial-gradient(210px 150px at 90% -20%, rgba(250, 204, 21, 0.42), transparent 60%),
+    linear-gradient(145deg, #2563eb, #1e3a8a 70%, #172554) !important;
+  border: none !important;
+  border-radius: var(--yupos-card-radius) !important;
+  box-shadow: 0 18px 38px rgba(37, 99, 235, 0.4) !important;
+  color: #fff;
+}
+.yupos-revenue-hero .text-slate-500, .yupos-revenue-hero .text-slate-400 { color: #bfdbfe !important; }
+.yupos-revenue-hero .text-slate-900 { color: #fff !important; }
+.yupos-revenue-hero svg { color: #fde047 !important; }
+
+/* ---------- Login: panel gradasi + pijar ---------- */
+.yupos-login-panel {
+  background:
+    radial-gradient(340px 280px at 95% 0%, rgba(250, 204, 21, 0.34), transparent 60%),
+    radial-gradient(380px 340px at -10% 105%, rgba(56, 189, 248, 0.42), transparent 60%),
+    linear-gradient(160deg, #1d4ed8, #1e3a8a 52%, #172554) !important;
 }
 
-/* Numeric/payment figures should read as strong financial information. */
-[class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"], [class*="text-5xl"] {
-  font-weight: 800;
-  letter-spacing: -0.04em;
+/* ---------- Overlay sukses pembayaran ---------- */
+.yupos-success-overlay {
+  position: fixed; inset: 0; z-index: 120;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  display: grid; place-items: center; padding: 20px;
+  animation: yupos-fade-in 220ms ease-out;
+}
+.yupos-success-card {
+  background: #fff; border-radius: 28px; padding: 40px 48px;
+  text-align: center; max-width: min(92vw, 400px);
+  box-shadow: 0 32px 70px rgba(2, 6, 23, 0.35);
+  animation: yupos-success-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.yupos-success-check {
+  width: 104px; height: 104px; margin: 0 auto 20px; border-radius: 50%;
+  background: linear-gradient(145deg, #34d399, #059669);
+  display: grid; place-items: center;
+  box-shadow: 0 18px 38px rgba(5, 150, 105, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  animation: yupos-success-ring 1.6s ease-out infinite;
+}
+.yupos-success-check svg { width: 56px; height: 56px; color: #fff; }
+.yupos-success-check svg path {
+  stroke-dasharray: 60; stroke-dashoffset: 60;
+  animation: yupos-success-draw 550ms 250ms ease forwards;
+}
+@keyframes yupos-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes yupos-success-pop {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes yupos-success-ring {
+  0% { box-shadow: 0 18px 38px rgba(5, 150, 105, 0.45), 0 0 0 0 rgba(52, 211, 153, 0.45); }
+  100% { box-shadow: 0 18px 38px rgba(5, 150, 105, 0.45), 0 0 0 26px rgba(52, 211, 153, 0); }
+}
+@keyframes yupos-success-draw { to { stroke-dashoffset: 0; } }
+
+/* ---------- Modal QRIS ---------- */
+.yupos-qris-overlay {
+  position: fixed; inset: 0; z-index: 110;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  display: grid; place-items: center; padding: 16px;
+  animation: yupos-fade-in 220ms ease-out;
+}
+.yupos-qris-card {
+  background: #fff; border-radius: 28px; padding: 28px;
+  width: min(94vw, 420px); text-align: center;
+  box-shadow: 0 32px 70px rgba(2, 6, 23, 0.35);
+  animation: yupos-success-pop 400ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.yupos-qris-waiting-dot {
+  width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; flex: none;
+  box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5);
+  animation: yupos-qris-pulse 1.4s ease-out infinite;
+}
+@keyframes yupos-qris-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
+  100% { box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); }
 }
 
-/* Mobile: slightly denser, stronger typography for cashier readability. */
 @media (max-width: 767px) {
   body { font-size: 14px; }
-  button { font-weight: 750; }
   input, select, textarea { font-size: 16px; }
 }
 
@@ -107,4 +259,112 @@ button, nav, [role="button"] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .yupos-success-check svg path { stroke-dashoffset: 0; }
+}
+
+/* ---------- Splash screen (boot: auth + hydrate + lisensi) ---------- */
+.yupos-splash {
+  position: fixed; inset: 0; z-index: 2147483647;
+  display: grid; place-items: center; overflow: hidden;
+  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+  color: #fff;
+  background: linear-gradient(160deg, #1d4ed8 0%, #1e3a8a 45%, #172554 78%, #0b1533 100%);
+  transition: opacity 480ms ease;
+}
+.yupos-splash-leaving { opacity: 0; pointer-events: none; }
+.yupos-splash-leaving .yupos-splash-center {
+  transform: translateY(-10px) scale(0.985);
+}
+.yupos-splash-glow { position: absolute; border-radius: 50%; pointer-events: none; }
+.yupos-splash-glow-yellow {
+  width: 540px; height: 540px; right: -170px; top: -210px;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.26), transparent 65%);
+}
+.yupos-splash-glow-blue {
+  width: 500px; height: 500px; left: -190px; bottom: -230px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.24), transparent 65%);
+}
+.yupos-splash-dots {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.2px, transparent 1.3px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 68%);
+  mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 68%);
+}
+.yupos-splash-center {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  text-align: center; transition: transform 480ms ease;
+}
+.yupos-splash-mark {
+  filter: drop-shadow(0 24px 44px rgba(2, 6, 23, 0.45));
+  animation: yupos-splash-mark-in 600ms cubic-bezier(0.2, 1.25, 0.35, 1) both;
+}
+.yupos-splash-print {
+  animation: yupos-splash-print 680ms 60ms cubic-bezier(0.65, 0, 0.25, 1) both;
+}
+.yupos-splash-y {
+  transform-box: fill-box; transform-origin: center;
+  animation: yupos-splash-y-in 460ms 330ms cubic-bezier(0.2, 1.2, 0.35, 1) both;
+}
+.yupos-splash-shadow {
+  width: 86px; height: 14px; margin: 16px auto 0; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(2, 6, 23, 0.45), transparent 70%);
+  filter: blur(5px);
+  animation: yupos-splash-fade-in 500ms 400ms ease both;
+}
+.yupos-splash-wordmark {
+  margin-top: 24px; font-size: 46px; font-weight: 900; line-height: 1;
+  letter-spacing: -0.02em;
+}
+.yupos-splash-letter {
+  display: inline-block;
+  animation: yupos-splash-letter-in 480ms cubic-bezier(0.2, 1.1, 0.35, 1) both;
+}
+.yupos-splash-letter-dot { color: #facc15; }
+.yupos-splash-tagline {
+  margin: 10px 0 0; font-size: 10px; font-weight: 800;
+  letter-spacing: 0.34em; text-indent: 0.34em; color: rgba(191, 219, 254, 0.9);
+  animation: yupos-splash-fade-in 500ms 660ms ease both;
+}
+.yupos-splash-bar {
+  margin-top: 36px; width: 176px; height: 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16); overflow: hidden;
+  animation: yupos-splash-fade-in 500ms 720ms ease both;
+}
+.yupos-splash-bar-fill {
+  height: 100%; width: 42%; border-radius: inherit;
+  background: linear-gradient(90deg, #38bdf8, #facc15, #f59e0b);
+  animation: yupos-splash-bar-slide 1.25s ease-in-out infinite alternate;
+}
+.yupos-splash-status {
+  margin: 14px 0 0; font-size: 12px; font-weight: 600; color: rgba(219, 234, 254, 0.8);
+  animation: yupos-splash-fade-in 500ms 780ms ease both;
+}
+@keyframes yupos-splash-mark-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.82) rotate(-4deg); }
+  60% { opacity: 1; transform: translateY(0) scale(1.04) rotate(1deg); }
+  to { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+@keyframes yupos-splash-print {
+  from { clip-path: inset(0 0 94% 0 round 18px); }
+  to { clip-path: inset(0 0 0% 0 round 18px); }
+}
+@keyframes yupos-splash-y-in {
+  from { opacity: 0; transform: translateY(-14px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes yupos-splash-letter-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes yupos-splash-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes yupos-splash-bar-slide {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(260%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yupos-splash *, .yupos-splash *::before, .yupos-splash *::after {
+    animation-delay: 0ms !important;
+  }
+  .yupos-splash-bar-fill { animation: none !important; transform: translateX(70%); }
 }

@@ -306,7 +306,10 @@ const ordersSyncErrorKey = (merchantId: string): string => `yupos_${merchantId}_
 
 export function recordOrdersSyncError(merchantId: string, error: unknown): void {
   try {
-    const message = error instanceof Error ? error.message : String(error || 'Sinkron transaksi gagal.');
+    // Pesan mentah dari server hanya masuk console di pemanggil; yang
+    // disimpan untuk ditampilkan ke kasir adalah kalimat yang jelas.
+    void error;
+    const message = 'Transaksi belum tersinkron ke perangkat lain. Periksa koneksi internet, lalu buka kembali aplikasi. Data di perangkat ini tetap tersimpan.';
     localStorage.setItem(ordersSyncErrorKey(merchantId), JSON.stringify({ message, at: Date.now() }));
   } catch {
     // Abaikan: catatan error tidak boleh mengganggu kasir.
@@ -621,7 +624,7 @@ export function syncOrdersToFirebase(
         (error) => {
           console.error('Firebase orders server acknowledgement failed:', error);
           recordOrdersSyncError(id, error);
-          options.onWarning?.('Transaksi tersimpan di perangkat ini, tetapi belum terkirim ke cloud. Periksa koneksi internet — akan dicoba ulang otomatis.');
+          options.onWarning?.('Transaksi tersimpan di perangkat ini, tetapi belum terkirim ke perangkat lain. Periksa koneksi internet. Pengiriman akan dicoba ulang otomatis.');
         },
       );
 

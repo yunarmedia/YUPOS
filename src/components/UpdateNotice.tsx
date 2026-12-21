@@ -7,11 +7,11 @@ const YUPOS_BUILD_KEY = 'yupos_last_seen_build';
 
 // Hanya berisi perubahan pada release ini. Fitur dari release sebelumnya tidak diulang.
 const CHANGELOG = [
-  'Biaya Tambahan: kasir dapat menambahkan biaya manual seperti topping, upsize, extra, atau biaya layanan beserta nominalnya ke transaksi.',
-  'Kategori Menu: kategori/jenis item dapat ditambahkan sendiri, misalnya Minuman, Makanan Ringan, Dessert, Topping, dan lainnya.',
-  'Struk thermal: teks nama menu, catatan, alamat, dan informasi panjang sekarang otomatis turun ke baris berikutnya tanpa terpotong.',
-  'Alignment struk: nama toko, alamat, nomor telepon, footer, dan POWERED BY YUPOS tetap dicetak rata tengah meskipun teksnya panjang.',
-  'Kompatibilitas printer: karakter Unicode yang tidak didukung printer thermal seperti bullet (•) dan tanda kutip tipografi otomatis dikonversi ke karakter yang aman untuk ESC/POS.',
+  'Biaya tambahan: Kasir dapat menambahkan biaya lain ke Transaksi, misalnya topping, ukuran lebih besar, tambahan item, atau biaya layanan, beserta nominalnya.',
+  'Kategori item: kategori dapat ditambahkan sendiri, misalnya Minuman, Makanan Ringan, Hidangan Penutup, dan Topping.',
+  'Struk: nama item, catatan, alamat, dan teks panjang kini otomatis pindah ke baris berikutnya agar tidak terpotong.',
+  'Tata letak Struk: nama usaha, alamat, nomor telepon, pesan penutup, dan tulisan Powered by YUPOS tetap rata tengah, meskipun teksnya panjang.',
+  'Printer Struk: karakter yang tidak didukung, seperti tanda • dan tanda kutip khusus, kini otomatis diganti dengan karakter yang dapat dicetak.',
 ];
 
 async function hardRefreshYupos() {
@@ -57,13 +57,13 @@ export const UpdateNotice: React.FC = () => {
           <div className="yupos-update-spark spark-one"><Sparkles className="w-4 h-4" /></div><div className="yupos-update-spark spark-two"><Sparkles className="w-3 h-3" /></div>
           <div className="yupos-update-orbit orbit-one" /><div className="yupos-update-orbit orbit-two" /><div className="yupos-update-wave wave-one" /><div className="yupos-update-wave wave-two" />
         </div>
-        <button type="button" className="yupos-update-close" onClick={dismiss} aria-label="Tutup informasi update"><X className="w-4 h-4" /></button>
+        <button type="button" className="yupos-update-close" onClick={dismiss} aria-label="Tutup informasi pembaruan"><X className="w-4 h-4" /></button>
         <div className="yupos-update-body">
-          <div className="yupos-update-heading-row"><div><div className="yupos-update-eyebrow">ABOUT UPDATE</div><h2 id="yupos-update-title" className="yupos-update-title">YUPOS diperbarui</h2></div><span className="yupos-update-version">V{YUPOS_RELEASE_VERSION}</span></div>
-          <p className="yupos-update-description">Perubahan terbaru pada build ini. Fitur dari update sebelumnya tidak ditampilkan kembali.</p>
+          <div className="yupos-update-heading-row"><div><div className="yupos-update-eyebrow">Pembaruan Aplikasi</div><h2 id="yupos-update-title" className="yupos-update-title">YUPOS Telah Diperbarui</h2></div><span className="yupos-update-version">V{YUPOS_RELEASE_VERSION}</span></div>
+          <p className="yupos-update-description">Berikut perubahan pada versi ini. Perubahan dari versi sebelumnya tidak ditampilkan lagi.</p>
           <div className="yupos-update-list">{CHANGELOG.map((item,index)=><div className="yupos-update-item" key={item}><span className="yupos-update-number">{index+1}</span><span>{item}</span></div>)}</div>
-          <button type="button" onClick={refresh} disabled={refreshing} className="yupos-update-refresh"><RefreshCw className={`w-5 h-5 ${refreshing?'animate-spin':''}`} /><span>{refreshing?'Memuat ulang...':'Refresh'}</span></button>
-          <div className="yupos-update-note"><CheckCircle2 className="w-4 h-4" /><span>Refresh akan membersihkan cache aplikasi dan memuat build YUPOS terbaru.</span></div>
+          <button type="button" onClick={refresh} disabled={refreshing} className="yupos-update-refresh"><RefreshCw className={`w-5 h-5 ${refreshing?'animate-spin':''}`} /><span>{refreshing?'Memuat ulang...':'Muat Ulang'}</span></button>
+          <div className="yupos-update-note"><CheckCircle2 className="w-4 h-4" /><span>Muat ulang akan membersihkan data sementara aplikasi dan membuka versi YUPOS terbaru.</span></div>
         </div>
       </div>
     </div>

@@ -187,60 +187,60 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
   const handleExportIncome = () => {
     try {
       exportIncomeSpreadsheet(filteredOrders, filterLabel);
-      onShowToast('Spreadsheet Pemasukan berhasil diunduh (.xlsx)!', 'success');
+      onShowToast('File Excel pemasukan berhasil diunduh.', 'success');
     } catch (e) {
       console.error(e);
-      onShowToast('Gagal mengekspor data pemasukan.', 'error');
+      onShowToast('Data pemasukan belum berhasil diunduh. Coba lagi beberapa saat.', 'error');
     }
   };
 
   const handleExportExpenses = () => {
     try {
       exportExpensesSpreadsheet(filteredExpenses, filterLabel);
-      onShowToast('Spreadsheet Pengeluaran berhasil diunduh (.xlsx)!', 'success');
+      onShowToast('File Excel Pengeluaran berhasil diunduh.', 'success');
     } catch (e) {
       console.error(e);
-      onShowToast('Gagal mengekspor data pengeluaran.', 'error');
+      onShowToast('Data Pengeluaran belum berhasil diunduh. Coba lagi beberapa saat.', 'error');
     }
   };
 
   const handleExportBodyCloud = () => {
     try {
       exportBodyCloudSpreadsheet(filteredOrders, filterLabel);
-      onShowToast('Spreadsheet Penjualan Body Cloud (50/50) berhasil diunduh (.xlsx)!', 'success');
+      onShowToast('File Excel penjualan Body Cloud (50/50) berhasil diunduh.', 'success');
     } catch (e) {
       console.error(e);
-      onShowToast('Gagal mengekspor data body cloud.', 'error');
+      onShowToast('Data Body Cloud belum berhasil diunduh. Coba lagi beberapa saat.', 'error');
     }
   };
 
   const handleExportTreatment = () => {
     try {
       exportTreatmentSpreadsheet(filteredOrders, filterLabel);
-      onShowToast('Spreadsheet Insentif Treatment (20%) berhasil diunduh (.xlsx)!', 'success');
+      onShowToast('File Excel insentif Treatment (20%) berhasil diunduh.', 'success');
     } catch (e) {
       console.error(e);
-      onShowToast('Gagal mengekspor data treatment & insentif.', 'error');
+      onShowToast('Data Treatment dan insentif belum berhasil diunduh. Coba lagi beberapa saat.', 'error');
     }
   };
 
   const handleExportItemSales = () => {
     try {
       exportItemSalesSpreadsheet(filteredOrders, filterLabel, products);
-      onShowToast('Spreadsheet Item Terjual berhasil diunduh (.xlsx)!', 'success');
+      onShowToast('File Excel Item Terjual berhasil diunduh.', 'success');
     } catch (e) {
       console.error(e);
-      onShowToast('Gagal mengekspor data item terjual.', 'error');
+      onShowToast('Data Item Terjual belum berhasil diunduh. Coba lagi beberapa saat.', 'error');
     }
   };
 
   const handleExportMaster = () => {
     try {
       exportMasterSpreadsheet(filteredOrders, filteredExpenses, filterLabel, settings.businessType, products);
-      onShowToast(settings.businessType === 'fnb' ? 'Rekap FnB 3-Sheet Excel berhasil diunduh (.xlsx)!' : 'Rekap Lengkap 5-Sheet Excel berhasil diunduh (.xlsx)!', 'success');
+      onShowToast(settings.businessType === 'fnb' ? 'Rekap makanan dan minuman (3 lembar Excel) berhasil diunduh.' : 'Rekap lengkap (5 lembar Excel) berhasil diunduh.', 'success');
     } catch (e) {
       console.error(e);
-      onShowToast('Gagal mengekspor rekap spreadsheet.', 'error');
+      onShowToast('Rekap belum berhasil diunduh. Coba lagi beberapa saat.', 'error');
     }
   };
 
@@ -254,11 +254,11 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               <FileSpreadsheet className="w-6 h-6 text-white" />
             </span>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-              Extract Data & Spreadsheet
+              Ekspor Data ke Excel
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-emerald-100 font-medium max-w-2xl leading-relaxed">
-            Ekstrak data pemasukan dan pengeluaran rinci langsung ke format spreadsheet Excel (.xlsx).
+            Unduh rincian pemasukan dan Pengeluaran dalam format Excel (.xlsx).
           </p>
         </div>
 
@@ -268,7 +268,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           className="px-4 py-3 bg-white hover:bg-emerald-50 text-emerald-800 font-black rounded-2xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-black/10 transition-all shrink-0 active:scale-95"
         >
           <Download className="w-4 h-4 text-emerald-600" />
-          <span>{settings.businessType === 'fnb' ? 'Unduh Rekap Lengkap (3 Sheet)' : 'Unduh Rekap Lengkap (5 Sheet Sekaligus)'}</span>
+          <span>{settings.businessType === 'fnb' ? 'Unduh Rekap Lengkap (3 Lembar)' : 'Unduh Rekap Lengkap (5 Lembar)'}</span>
         </button>
       </div>
 
@@ -278,7 +278,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-slate-500" />
             <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-              Filter Periode Tanggal
+              Periode Tanggal
             </span>
           </div>
 
@@ -312,7 +312,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
         {/* Date Inputs */}
         <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-500">Dari Tanggal:</span>
+            <span className="font-bold text-slate-500">Dari tanggal</span>
             <input
               type="date"
               value={startDate}
@@ -325,7 +325,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-500">Sampai Tanggal:</span>
+            <span className="font-bold text-slate-500">Sampai tanggal</span>
             <input
               type="date"
               value={endDate}
@@ -338,7 +338,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           </div>
 
           <div className="ml-auto text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">
-            Rentang Terpilih: {filterLabel}
+            Periode terpilih: {filterLabel}
           </div>
         </div>
       </div>
@@ -360,11 +360,11 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               <TrendingUp className="w-4 h-4" />
             </span>
             <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-              {completedOrders.length} Trx
+              {completedOrders.length} Transaksi
             </span>
           </div>
           <div className="mt-2">
-            <h4 className="text-xs font-black text-slate-900 leading-tight">1. Pemasukan Per Hari</h4>
+            <h4 className="text-xs font-black text-slate-900 leading-tight">1. Pemasukan Harian</h4>
             <p className="text-[11px] font-extrabold text-emerald-600 mt-0.5">
               Rp {incomeStats.omzet.toLocaleString('id-ID')}
             </p>
@@ -498,7 +498,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               </h3>
             </div>
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <p className="text-[11px] font-bold text-slate-500">Pemasukan Cash (Laci)</p>
+              <p className="text-[11px] font-bold text-slate-500">Pemasukan Tunai (Laci)</p>
               <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1">
                 Rp {incomeStats.cash.toLocaleString('id-ID')}
               </h3>
@@ -524,7 +524,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                 Data Pemasukan Harian ({filterLabel})
               </h3>
               <p className="text-xs text-slate-500">
-                Ekstrak daftar transaksi pemasukan kasir ke berkas spreadsheet Microsoft Excel (.xlsx)
+                Unduh daftar Transaksi pemasukan Kasir dalam format Excel (.xlsx).
               </p>
             </div>
             <button
@@ -533,7 +533,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
             >
               <Download className="w-4 h-4" />
-              <span>Unduh Spreadsheet Pemasukan (.xlsx)</span>
+              <span>Unduh Pemasukan (.xlsx)</span>
             </button>
           </div>
 
@@ -544,7 +544,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold sticky top-0">
                   <tr>
                     <th className="py-3 px-4">Tanggal & Jam</th>
-                    <th className="py-3 px-4">No. Trx</th>
+                    <th className="py-3 px-4">No. Transaksi</th>
                     <th className="py-3 px-4">Kasir / Shift</th>
                     <th className="py-3 px-4">Pelanggan</th>
                     <th className="py-3 px-4">Item Terjual</th>
@@ -558,7 +558,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                   {completedOrders.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-slate-400">
-                        Tidak ada transaksi pemasukan pada rentang tanggal ini.
+                        Belum ada Transaksi pemasukan pada periode ini. Ubah periode tanggal untuk melihat data lain.
                       </td>
                     </tr>
                   ) : (
@@ -613,7 +613,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               </h3>
             </div>
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <p className="text-[11px] font-bold text-slate-500">Pengeluaran Kas Laci (Cash)</p>
+              <p className="text-[11px] font-bold text-slate-500">Pengeluaran Tunai dari Laci</p>
               <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1">
                 Rp {expenseStats.cash.toLocaleString('id-ID')}
               </h3>
@@ -639,7 +639,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                 Rincian Pengeluaran Harian ({filterLabel})
               </h3>
               <p className="text-xs text-slate-500">
-                Ekstrak catatan pengeluaran belanja bahan, operasional, kasbon, dan gaji ke berkas Excel (.xlsx)
+                Unduh catatan Pengeluaran untuk bahan, operasional, kasbon, dan gaji dalam format Excel (.xlsx).
               </p>
             </div>
             <button
@@ -648,7 +648,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
             >
               <Download className="w-4 h-4" />
-              <span>Unduh Spreadsheet Pengeluaran (.xlsx)</span>
+              <span>Unduh Pengeluaran (.xlsx)</span>
             </button>
           </div>
 
@@ -662,15 +662,15 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                     <th className="py-3 px-4">No. Pengeluaran</th>
                     <th className="py-3 px-4">Keterangan / Uraian</th>
                     <th className="py-3 px-4">Kategori</th>
-                    <th className="py-3 px-4">Sumber Kas (Metode)</th>
-                    <th className="py-3 px-4 text-right">Nominal Pengeluaran</th>
+                    <th className="py-3 px-4">Sumber Dana</th>
+                    <th className="py-3 px-4 text-right">Nominal</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
                   {filteredExpenses.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400">
-                        Tidak ada catatan pengeluaran pada rentang tanggal ini.
+                        Belum ada catatan Pengeluaran pada periode ini. Ubah periode tanggal untuk melihat data lain.
                       </td>
                     </tr>
                   ) : (
@@ -713,10 +713,10 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               </div>
               <div>
                 <h4 className="font-black text-sm text-blue-950">
-                  Pembagian Hasil Penjualan Body Cloud: 50% Barber & 50% Owner
+                  Pembagian Hasil Penjualan Body Cloud: 50% Barber dan 50% Pemilik
                 </h4>
                 <p className="text-xs text-blue-700 font-medium mt-0.5">
-                  Setiap layanan Body Cloud otomatis dibagi rata 50% untuk hak komisi Barber dan 50% pendapatan bersih Owner.
+                  Setiap layanan Body Cloud otomatis dibagi rata: 50% untuk komisi Barber dan 50% pendapatan bersih Pemilik.
                 </p>
               </div>
             </div>
@@ -727,7 +727,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
             >
               <Download className="w-4 h-4" />
-              <span>Unduh Spreadsheet Body Cloud (.xlsx)</span>
+              <span>Unduh Body Cloud (.xlsx)</span>
             </button>
           </div>
 
@@ -746,7 +746,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               </h3>
             </div>
             <div className="p-4 bg-white rounded-2xl border border-emerald-200 bg-emerald-50/40 shadow-xs">
-              <p className="text-[11px] font-extrabold text-emerald-800">Hak Bersih Owner (50%)</p>
+              <p className="text-[11px] font-extrabold text-emerald-800">Hak Bersih Pemilik (50%)</p>
               <h3 className="text-base sm:text-lg font-black text-emerald-700 mt-1">
                 Rp {bodyCloudData.grandOwnerShare.toLocaleString('id-ID')}
               </h3>
@@ -763,12 +763,12 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
             <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-700 flex items-center gap-2">
               <Users className="w-4 h-4 text-blue-600" />
-              Rekap Komisi Per Barber (50% Bagi Hasil)
+              Rekap Komisi per Barber (50% Bagi Hasil)
             </h4>
 
             {Object.keys(bodyCloudData.barberSummary).length === 0 ? (
               <p className="text-xs text-slate-400 py-3 text-center">
-                Belum ada transaksi Body Cloud pada rentang tanggal ini.
+                Belum ada Transaksi Body Cloud pada periode ini.
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -781,15 +781,15 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                       </span>
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
-                      <span>Omzet Penjualan:</span>
+                      <span>Omzet Penjualan</span>
                       <span className="font-bold">Rp {stat.totalOmzet.toLocaleString('id-ID')}</span>
                     </div>
                     <div className="flex justify-between text-xs text-blue-700 pt-1 border-t border-slate-200 font-extrabold">
-                      <span>Hak Barber (50%):</span>
+                      <span>Hak Barber (50%)</span>
                       <span>Rp {stat.barberShare.toLocaleString('id-ID')}</span>
                     </div>
                     <div className="flex justify-between text-xs text-emerald-700 font-extrabold">
-                      <span>Hak Owner (50%):</span>
+                      <span>Hak Pemilik (50%)</span>
                       <span>Rp {stat.ownerShare.toLocaleString('id-ID')}</span>
                     </div>
                   </div>
@@ -810,13 +810,13 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold sticky top-0">
                   <tr>
                     <th className="py-3 px-4">Tanggal & Jam</th>
-                    <th className="py-3 px-4">No. Trx</th>
+                    <th className="py-3 px-4">No. Transaksi</th>
                     <th className="py-3 px-4">Layanan Body Cloud</th>
                     <th className="py-3 px-4">Barber</th>
-                    <th className="py-3 px-4 text-center">Qty</th>
+                    <th className="py-3 px-4 text-center">Jumlah</th>
                     <th className="py-3 px-4 text-right">Harga Total</th>
                     <th className="py-3 px-4 text-right bg-blue-50/50 text-blue-900">Hak Barber (50%)</th>
-                    <th className="py-3 px-4 text-right bg-emerald-50/50 text-emerald-900">Hak Owner (50%)</th>
+                    <th className="py-3 px-4 text-right bg-emerald-50/50 text-emerald-900">Hak Pemilik (50%)</th>
                     <th className="py-3 px-4">Pelanggan</th>
                   </tr>
                 </thead>
@@ -824,7 +824,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                   {bodyCloudData.records.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-slate-400">
-                        Tidak ada penjualan Body Cloud pada rentang tanggal ini.
+                        Belum ada penjualan Body Cloud pada periode ini.
                       </td>
                     </tr>
                   ) : (
@@ -873,10 +873,10 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               </div>
               <div>
                 <h4 className="font-black text-sm text-amber-950">
-                  Insentif Treatment Karyawan: Total Harga Treatment x 20%
+                  Insentif Treatment Karyawan: 20% dari Total Harga
                 </h4>
                 <p className="text-xs text-amber-800 font-medium mt-0.5">
-                  Setiap layanan Treatment yang dikerjakan karyawan langsung dihitung insentif sebesar 20% dari total omzet harga treatment.
+                  Insentif karyawan dihitung sebesar 20% dari total harga layanan Treatment yang dikerjakan.
                 </p>
               </div>
             </div>
@@ -887,7 +887,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
             >
               <Download className="w-4 h-4" />
-              <span>Unduh Spreadsheet Insentif Treatment (.xlsx)</span>
+              <span>Unduh Insentif Treatment (.xlsx)</span>
             </button>
           </div>
 
@@ -923,12 +923,12 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
             <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-700 flex items-center gap-2">
               <Users className="w-4 h-4 text-amber-500" />
-              Rekap Insentif 20% Per Karyawan / Barber
+              Rekap Insentif 20% per Karyawan
             </h4>
 
             {Object.keys(treatmentData.staffSummary).length === 0 ? (
               <p className="text-xs text-slate-400 py-3 text-center">
-                Belum ada transaksi Treatment pada rentang tanggal ini.
+                Belum ada Transaksi Treatment pada periode ini.
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -941,11 +941,11 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                       </span>
                     </div>
                     <div className="flex justify-between text-xs text-slate-600">
-                      <span>Total Omzet Treatment:</span>
+                      <span>Total Omzet Treatment</span>
                       <span className="font-bold">Rp {stat.totalOmzet.toLocaleString('id-ID')}</span>
                     </div>
                     <div className="flex justify-between text-xs text-amber-900 pt-1 border-t border-slate-200 font-extrabold bg-amber-100/50 p-1.5 rounded-lg">
-                      <span>Hak Insentif (20%):</span>
+                      <span>Hak Insentif (20%)</span>
                       <span className="text-amber-700 font-black">
                         Rp {stat.totalIncentive.toLocaleString('id-ID')}
                       </span>
@@ -960,7 +960,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
             <div className="p-3.5 border-b border-slate-100 bg-slate-50/50">
               <h4 className="font-bold text-xs text-slate-800">
-                Rincian Transaksi Treatment & Kalkulasi Insentif 20%
+                Rincian Transaksi Treatment dan Insentif 20%
               </h4>
             </div>
             <div className="overflow-auto max-h-[55dvh]">
@@ -968,10 +968,10 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold sticky top-0">
                   <tr>
                     <th className="py-3 px-4">Tanggal & Jam</th>
-                    <th className="py-3 px-4">No. Trx</th>
+                    <th className="py-3 px-4">No. Transaksi</th>
                     <th className="py-3 px-4">Karyawan / Barber</th>
                     <th className="py-3 px-4">Layanan Treatment</th>
-                    <th className="py-3 px-4 text-center">Qty</th>
+                    <th className="py-3 px-4 text-center">Jumlah</th>
                     <th className="py-3 px-4 text-right">Harga Treatment</th>
                     <th className="py-3 px-4 text-right bg-amber-50/50 text-amber-900">
                       Insentif Treatment (20%)
@@ -983,7 +983,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                   {treatmentData.records.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-8 text-center text-slate-400">
-                        Tidak ada transaksi Treatment pada rentang tanggal ini.
+                        Belum ada Transaksi Treatment pada periode ini.
                       </td>
                     </tr>
                   ) : (
@@ -1023,13 +1023,13 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           {/* Summary Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <p className="text-[11px] font-bold text-slate-500">Total Qty Terjual</p>
+              <p className="text-[11px] font-bold text-slate-500">Total Item Terjual</p>
               <h3 className="text-base sm:text-lg font-black text-emerald-600 mt-1">
                 {itemSalesStats.totalQty} Item
               </h3>
             </div>
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <p className="text-[11px] font-bold text-slate-500">Jumlah Menu/Item Berbeda</p>
+              <p className="text-[11px] font-bold text-slate-500">Jenis Item Terjual</p>
               <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1">
                 {itemSalesStats.distinctCount} Menu/Item
               </h3>
@@ -1041,7 +1041,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               </h3>
             </div>
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <p className="text-[11px] font-bold text-slate-500">Total Modal Item</p>
+              <p className="text-[11px] font-bold text-slate-500">Total Harga Modal</p>
               <h3 className="text-base sm:text-lg font-black text-amber-600 mt-1">
                 {itemSalesStats.hasCost
                   ? `Rp ${itemSalesStats.totalCost.toLocaleString('id-ID')}`
@@ -1054,10 +1054,10 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
             <div>
               <h3 className="font-extrabold text-sm text-slate-900">
-                Item Terjual Per Menu/Item ({filterLabel})
+                Rincian Item Terjual ({filterLabel})
               </h3>
               <p className="text-xs text-slate-500">
-                Rincian jumlah setiap menu/item yang terjual dari transaksi selesai — total dihitung dari harga satuan x qty (omzet kotor, tanpa alokasi diskon/PPN).
+                Jumlah tiap item dari Transaksi selesai. Total dihitung dari harga satuan dikali jumlah terjual, sebelum alokasi diskon dan PPN.
               </p>
             </div>
             <button
@@ -1066,7 +1066,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
             >
               <Download className="w-4 h-4" />
-              <span>Unduh Spreadsheet Item Terjual (.xlsx)</span>
+              <span>Unduh Item Terjual (.xlsx)</span>
             </button>
           </div>
 
@@ -1077,7 +1077,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari menu/item atau kategori..."
+              placeholder="Cari item atau kategori"
               className="flex-1 bg-transparent text-xs font-bold text-slate-900 focus:outline-none"
             />
             {searchTerm && (
@@ -1097,13 +1097,13 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-extrabold sticky top-0">
                   <tr>
-                    <th className="py-3 px-4">Menu/Item</th>
+                    <th className="py-3 px-4">Item</th>
                     <th className="py-3 px-4">Kategori</th>
                     <th className="py-3 px-4 text-right">Harga Satuan</th>
-                    <th className="py-3 px-4 text-center">Qty Terjual</th>
+                    <th className="py-3 px-4 text-center">Jumlah Terjual</th>
                     <th className="py-3 px-4 text-right">Total</th>
                     <th className="py-3 px-4 text-center">Jumlah Transaksi</th>
-                    <th className="py-3 px-4 text-right">Modal Satuan</th>
+                    <th className="py-3 px-4 text-right">Harga Modal Satuan</th>
                     <th className="py-3 px-4 text-center">Sisa Stok</th>
                   </tr>
                 </thead>
@@ -1112,8 +1112,8 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                     <tr>
                       <td colSpan={8} className="py-8 text-center text-slate-400">
                         {itemSalesData.length === 0
-                          ? 'Tidak ada item terjual pada rentang tanggal ini.'
-                          : 'Tidak ada menu/item yang cocok dengan pencarian.'}
+                          ? 'Belum ada item terjual pada periode ini. Ubah periode tanggal untuk melihat data lain.'
+                          : 'Tidak ada item yang cocok. Periksa kata pencarian Anda.'}
                       </td>
                     </tr>
                   ) : (
@@ -1133,7 +1133,7 @@ export const ExtractDataView: React.FC<ExtractDataViewProps> = ({
                           Rp {r.totalRevenue.toLocaleString('id-ID')}
                         </td>
                         <td className="py-2.5 px-4 text-center font-bold text-slate-700">
-                          {r.orderCount} Trx
+                          {r.orderCount} Transaksi
                         </td>
                         <td className="py-2.5 px-4 text-right text-slate-600">
                           {r.costPrice !== undefined

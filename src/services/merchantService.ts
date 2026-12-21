@@ -32,8 +32,8 @@ export function isMerchantLicenseActive(profile: MerchantProfile | null): boolea
 }
 
 export function getLicenseMessage(profile: MerchantProfile | null): string {
-  if (!profile) return 'Akun Anda belum terdaftar sebagai merchant YUPOS. Hubungi Developer untuk aktivasi lisensi.';
-  if (profile.licenseStatus === 'suspended') return 'Lisensi YUPOS Anda sedang ditangguhkan. Hubungi Developer.';
-  if (profile.licenseStatus === 'pending') return 'Lisensi YUPOS Anda belum diaktifkan. Hubungi Developer.';
+  if (!profile) return 'Akun Anda belum terdaftar di YUPOS. Hubungi pengembang untuk mengaktifkan lisensi.';
+  if (profile.licenseStatus === 'suspended') return 'Lisensi YUPOS Anda sedang ditangguhkan. Hubungi pengembang untuk mengaktifkannya kembali.';
+  if (profile.licenseStatus === 'pending') return 'Lisensi YUPOS Anda belum aktif. Hubungi pengembang untuk mengaktifkannya.';
   return '';
 }

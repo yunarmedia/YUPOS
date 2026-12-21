@@ -45,6 +45,31 @@ const PAYMENT_METHODS = [
   'HUTANG USAHA',
 ];
 
+// Label tampilan saja. Nilai yang disimpan tetap sama persis seperti
+// di atas agar data lama dan laporan yang mencocokkan nilai ini tidak berubah.
+const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
+  'BEBAN GAJI / UPAH & KOMISI': 'Beban Gaji, Upah, dan Komisi',
+  'BEBAN OPERASIONAL & UMUM': 'Beban Operasional dan Umum',
+  'PERSEDIAAN / BAHAN BAKU': 'Persediaan dan Bahan Baku',
+  'BEBAN SEWA TEMPAT': 'Beban Sewa Tempat',
+  'BEBAN LISTRIK, AIR & INTERNET': 'Beban Listrik, Air, dan Internet',
+  'BEBAN ALAT TULIS & PERLENGKAPAN KASIR': 'Beban Alat Tulis dan Perlengkapan Kasir',
+  'BEBAN IKLAN & PROMOSI': 'Beban Iklan dan Promosi',
+  'REFUND / RETUR PELANGGAN': 'Pengembalian Dana / Retur Pelanggan',
+  'BIAYA ADMINISTRASI BANK': 'Biaya Administrasi Bank',
+  'PERBAIKAN & PERAWATAN ALAT': 'Perbaikan dan Perawatan Alat',
+  'PRIVE / PENARIKAN OWNER': 'Prive / Penarikan Pemilik',
+  'PELUNASAN HUTANG': 'Pelunasan Utang',
+  'LAIN-LAIN': 'Lain-lain',
+};
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  'KAS TUNAI': 'Kas Tunai',
+  'KAS NON PPN': 'Kas Non-PPN',
+  'BANK / TRANSFER': 'Bank / Transfer',
+  'HUTANG USAHA': 'Utang Usaha',
+};
+
 export const ExpensesView: React.FC<ExpensesViewProps> = ({
   expenses,
   onAddExpense,
@@ -92,7 +117,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           const compressed = canvas.toDataURL('image/jpeg', 0.6);
           setPhotoBase64(compressed);
-          onShowToast('Foto bukti pengeluaran berhasil dilampirkan!', 'info');
+          onShowToast('Foto bukti berhasil dilampirkan.', 'info');
         }
       };
       img.src = event.target?.result as string;
@@ -103,13 +128,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !amount) {
-      onShowToast('Harap isi keterangan dan nominal pengeluaran!', 'error');
+      onShowToast('Isi keterangan dan nominal pengeluaran terlebih dahulu.', 'error');
       return;
     }
 
     const numAmount = parseInt(amount, 10);
     if (isNaN(numAmount) || numAmount <= 0) {
-      onShowToast('Nominal harus lebih besar dari 0!', 'error');
+      onShowToast('Nominal pengeluaran harus lebih besar dari Rp0.', 'error');
       return;
     }
 
@@ -126,7 +151,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           amount: numAmount,
           photo: photoBase64 || existing.photo,
         });
-        onShowToast('Pengeluaran berhasil diperbarui!', 'success');
+        onShowToast('Pengeluaran berhasil diperbarui.', 'success');
       }
       resetForm();
     } else {
@@ -139,7 +164,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         amount: numAmount,
         photo: photoBase64,
       });
-      onShowToast('Pengeluaran baru berhasil dicatat!', 'success');
+      onShowToast('Pengeluaran baru berhasil dicatat.', 'success');
       resetForm();
     }
   };
@@ -151,7 +176,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     setName(expense.name);
     setAmount(expense.amount.toString());
     setPhotoBase64(expense.photo || '');
-    onShowToast(`Mengedit pengeluaran: "${expense.name}"`, 'info');
+    onShowToast(`Mengubah pengeluaran "${expense.name}".`, 'info');
 
     if (formRef.current) {
       formRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -186,7 +211,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           Pencatatan Pengeluaran Operasional
         </h2>
         <p className="text-xs text-slate-500 font-semibold mt-0.5">
-          Catat arus kas keluar, beban operasional, pembelian bahan baku, dan simpan bukti nota fisik.
+          Catat pengeluaran usaha dan lampirkan foto nota sebagai bukti bila ada.
         </p>
       </div>
 
@@ -198,12 +223,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               {editingId !== null ? (
                 <>
                   <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                  <span>Edit Catatan Pengeluaran</span>
+                  <span>Ubah Catatan Pengeluaran</span>
                 </>
               ) : (
                 <>
                   <Plus className="w-4 h-4 text-blue-600" />
-                  <span>Input Pengeluaran Baru</span>
+                  <span>Catat Pengeluaran Baru</span>
                 </>
               )}
             </h3>
@@ -213,7 +238,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 onClick={resetForm}
                 className="text-xs text-slate-500 hover:text-blue-600 font-black hover:underline"
               >
-                Batal Edit
+                Batal
               </button>
             )}
           </div>
@@ -221,7 +246,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Sumber Kas / Pembayaran
+                Sumber Dana
               </label>
               <select
                 value={payment}
@@ -230,7 +255,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               >
                 {PAYMENT_METHODS.map((p) => (
                   <option key={p} value={p}>
-                    {p}
+                    {PAYMENT_METHOD_LABELS[p] || p}
                   </option>
                 ))}
               </select>
@@ -247,7 +272,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {EXPENSE_CATEGORY_LABELS[c] || c}
                   </option>
                 ))}
               </select>
@@ -255,7 +280,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Keterangan / Rincian Pengeluaran
+                Keterangan Pengeluaran
               </label>
               <input
                 ref={nameInputRef}
@@ -263,14 +288,14 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Contoh: Beli Pomade / Bayar Listrik / Cabe"
+                placeholder="Contoh: Beli bahan baku atau bayar listrik"
                 className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Nominal Biaya (Rp)
+                Nominal Pengeluaran (Rp)
               </label>
               <input
                 type="number"
@@ -285,7 +310,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Foto Bukti / Nota (Opsional)
+                Foto Bukti Nota (opsional)
               </label>
               <div className="flex items-center gap-2">
                 <label className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 cursor-pointer transition-colors">
@@ -313,7 +338,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 <div className="mt-2 relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
                   <img
                     src={photoBase64}
-                    alt="Nota Preview"
+                    alt="Pratinjau foto nota"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -360,7 +385,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <div className="bg-gradient-to-r from-red-600 to-rose-700 text-white rounded-2xl p-5 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-blue-100 uppercase tracking-wider">
-                Total Seluruh Pengeluaran Tercatat
+                Total Pengeluaran Tercatat
               </p>
               <h3 className="text-2xl font-black tracking-tight mt-0.5">
                 {formatRp(totalExpense)}
@@ -368,7 +393,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             </div>
             <div className="text-right">
               <span className="text-xs font-black px-3 py-1.5 rounded-xl bg-white/20 text-white backdrop-blur-sm inline-block">
-                {expenses.length} Transaksi Keluar
+                {expenses.length} Catatan Pengeluaran
               </span>
             </div>
           </div>
@@ -380,22 +405,22 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 Daftar Catatan Pengeluaran
               </h3>
               <span className="text-xs font-bold text-slate-400">
-                Terurut dari yang terbaru
+                Urutan: terbaru di atas
               </span>
             </div>
 
             {expenses.length === 0 ? (
               <div className="p-12 text-center text-slate-400">
                 <Receipt className="w-12 h-12 mx-auto mb-2 opacity-30" />
-                <p className="text-xs font-bold">Belum ada pengeluaran dicatat.</p>
+                <p className="text-xs font-bold">Belum ada pengeluaran yang dicatat. Gunakan formulir Catat Pengeluaran Baru untuk menambahkan catatan pertama.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase text-[10px] tracking-wider">
                     <tr>
-                      <th className="p-3">Kategori & Sumber</th>
-                      <th className="p-3">Keterangan / Item</th>
+                      <th className="p-3">Kategori dan Sumber Dana</th>
+                      <th className="p-3">Keterangan</th>
                       <th className="p-3">Nominal</th>
                       <th className="p-3 text-right">Aksi</th>
                     </tr>
@@ -409,9 +434,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         }`}
                       >
                         <td className="p-3 font-medium">
-                          <div className="text-[11px] font-bold text-slate-800">{e.category}</div>
+                          <div className="text-[11px] font-bold text-slate-800">{EXPENSE_CATEGORY_LABELS[e.category] || e.category}</div>
                           <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 inline-block mt-0.5">
-                            {e.payment}
+                            {PAYMENT_METHOD_LABELS[e.payment] || e.payment}
                           </span>
                         </td>
                         <td className="p-3 font-semibold text-slate-900">
@@ -439,10 +464,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                               type="button"
                               onClick={() => startEdit(e)}
                               className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 font-black text-xs flex items-center gap-1 transition-all"
-                              title="Edit pengeluaran ini"
+                              title="Ubah pengeluaran ini"
                             >
                               <Edit3 className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Edit</span>
+                              <span>Ubah</span>
                             </button>
                             <button
                               type="button"
@@ -480,9 +505,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             </div>
 
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-1 text-xs">
-              <p className="text-slate-500 font-bold">Keterangan:</p>
+              <p className="text-slate-500 font-bold">Keterangan</p>
               <p className="font-black text-slate-900">{deletingExpense.name}</p>
-              <p className="text-slate-500 font-bold pt-1">Nominal:</p>
+              <p className="text-slate-500 font-bold pt-1">Nominal</p>
               <p className="font-black text-blue-600 text-sm">{formatRp(deletingExpense.amount)}</p>
             </div>
 

@@ -52,13 +52,13 @@ export const StaffView: React.FC<StaffViewProps> = ({
       manualOverride: isManual,
       activeShift,
     });
-    if (persisted) onShowToast('Pengaturan shift dan kasir berhasil disimpan!', 'success');
+    if (persisted) onShowToast('Pengaturan Shift dan Kasir berhasil disimpan.', 'success');
   };
 
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStaffName.trim()) {
-      onShowToast('Masukkan nama karyawan / staf!', 'error');
+      onShowToast('Isi nama karyawan terlebih dahulu.', 'error');
       return;
     }
 
@@ -66,7 +66,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
     const roleStaff = currentList[newStaffRole] ? [...currentList[newStaffRole]] : [];
 
     if (roleStaff.includes(newStaffName.trim())) {
-      onShowToast('Nama karyawan sudah ada di peran ini!', 'error');
+      onShowToast('Nama tersebut sudah ada pada peran ini. Periksa daftar karyawan.', 'error');
       return;
     }
 
@@ -76,7 +76,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
     const persisted = await onUpdateSettings({ staffList: currentList });
     if (!persisted) return;
     setNewStaffName('');
-    onShowToast(`Karyawan "${newStaffName}" berhasil ditambahkan!`, 'success');
+    onShowToast(`Karyawan "${newStaffName}" berhasil ditambahkan.`, 'success');
   };
 
   const handleConfirmDeleteStaff = async () => {
@@ -86,7 +86,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
     if (currentList[role]) {
       currentList[role] = currentList[role].filter((n) => n !== name);
       const persisted = await onUpdateSettings({ staffList: currentList });
-      if (persisted) onShowToast(`Karyawan "${name}" berhasil dihapus dari ${role}!`, 'info');
+      if (persisted) onShowToast(`Karyawan "${name}" berhasil dihapus dari ${role}.`, 'info');
     }
     setStaffToDelete(null);
   };
@@ -95,10 +95,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
     <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 overflow-y-auto h-full">
       <div>
         <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-          Manajemen Karyawan & Pengaturan Shift
+          Karyawan & Shift
         </h2>
         <p className="text-xs text-slate-500 font-semibold mt-0.5">
-          Atur nama kasir shift harian, mekanisme pergantian shift, dan anggota staf operasional.
+          Atur Kasir tiap Shift, cara pergantian Shift, dan daftar karyawan.
         </p>
       </div>
 
@@ -142,7 +142,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             {/* Custom Hours for Auto Shift */}
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
               <span className="text-[11px] font-black text-slate-700 block uppercase tracking-wide">
-                Jam Operasional Auto Shift
+                Jam Shift Otomatis
               </span>
               <div className="space-y-2">
                 <div>
@@ -156,7 +156,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       onChange={(e) => setShift1Start(e.target.value)}
                       className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-black text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
-                    <span className="text-xs font-bold text-slate-400">s/d</span>
+                    <span className="text-xs font-bold text-slate-400">sampai</span>
                     <input
                       type="time"
                       value={shift1End}
@@ -177,7 +177,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       onChange={(e) => setShift2Start(e.target.value)}
                       className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-black text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
-                    <span className="text-xs font-bold text-slate-400">s/d</span>
+                    <span className="text-xs font-bold text-slate-400">sampai</span>
                     <input
                       type="time"
                       value={shift2End}
@@ -198,9 +198,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 onChange={(e) => setOverrideSelect(e.target.value as 'auto' | '1' | '2')}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="auto">Auto Shift (S1: {shift1Start}-{shift1End}, S2: {shift2Start}-{shift2End})</option>
-                <option value="1">Paksa Aktifkan Shift 1 Sekarang</option>
-                <option value="2">Paksa Aktifkan Shift 2 Sekarang</option>
+                <option value="auto">Shift Otomatis (Shift 1: {shift1Start}-{shift1End}, Shift 2: {shift2Start}-{shift2End})</option>
+                <option value="1">Aktifkan Shift 1 Sekarang</option>
+                <option value="2">Aktifkan Shift 2 Sekarang</option>
               </select>
             </div>
 
@@ -218,7 +218,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
           <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
             <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
               <Users className="w-4 h-4 text-blue-600" />
-              Daftar Staf Pelaksana & Petugas
+              Daftar Karyawan
             </h3>
           </div>
 
@@ -229,7 +229,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               required
               value={newStaffName}
               onChange={(e) => setNewStaffName(e.target.value)}
-              placeholder="Nama karyawan baru..."
+              placeholder="Nama karyawan baru"
               className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <select
@@ -267,7 +267,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
                   {members.length === 0 ? (
                     <p className="text-[11px] text-slate-400 italic">
-                      Belum ada karyawan terdaftar di peran ini.
+                      Belum ada karyawan pada peran ini. Tambahkan melalui formulir di atas.
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-2">
@@ -305,10 +305,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <Trash2 className="w-6 h-6" />
               </div>
               <h4 className="text-base font-black text-slate-900">
-                Hapus Data Karyawan?
+                Hapus Karyawan?
               </h4>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Anda yakin ingin menghapus <strong>{staffToDelete.name}</strong> dari daftar peran <strong>{staffToDelete.role}</strong>?
+                <strong>{staffToDelete.name}</strong> akan dihapus dari daftar peran <strong>{staffToDelete.role}</strong>. Lanjutkan?
               </p>
             </div>
 

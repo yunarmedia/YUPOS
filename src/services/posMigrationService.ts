@@ -45,7 +45,7 @@ export async function parseSqlitePosFile(file: File): Promise<MigrationPayload> 
   try {
     const tables = new Set((db.exec("SELECT name FROM sqlite_master WHERE type='table'")[0]?.values || []).map((v) => text(v[0])));
     const required = ['barang', 'transaksi', 'detail_transaksi', 'pelanggan'];
-    if (!required.every((t) => tables.has(t))) throw new Error('Database tidak dikenali sebagai database POS yang kompatibel.');
+    if (!required.every((t) => tables.has(t))) throw new Error('File ini tidak dikenali sebagai database POS yang dapat dimigrasikan. Pilih file database POS lain, lalu coba lagi.');
     const sourceName = text(rows(db, 'info_db')[0]?.name_app) || file.name;
     const sourceCode = text(rows(db, 'info_db')[0]?.code_app);
     const barang = rows(db, 'barang');
@@ -78,7 +78,7 @@ export async function parseSqlitePosFile(file: File): Promise<MigrationPayload> 
     const expenses: Expense[] = pengeluaran.map((r) => { const d = parseDate(r.tanggal_pengeluaran || r.tanggal_dibuat); return { id: `IMP-EXP-${text(r.id_pengeluaran)}`, date: d.date, timestamp: d.timestamp, payment: 'KAS TUNAI', category: 'Migrasi POS', name: text(r.nama_pengeluaran) || 'Pengeluaran', amount: num(r.nominal), businessType: 'workshop', merchantId: auth.currentUser?.uid || undefined }; });
     const staff = [{ role: 'Mekanik', names: mekanik.filter((r) => num(r.status) !== 0).map((r) => text(r.nama_mekanik)).filter(Boolean) }, { role: 'Kasir', names: kasir.filter((r) => num(r.status) !== 0).map((r) => text(r.nama_kasir)).filter(Boolean) }].filter((x) => x.names.length);
     const settings: Partial<StoreSettings> = { businessType: 'workshop', storeName: text(toko.nama_toko) || sourceName, storeAddress: text(toko.alamat_toko), footer: text(toko.bottom_message), categories: [...new Set(products.map((p) => p.category))], staffRoles: staff.map((x) => x.role), staffList: Object.fromEntries(staff.map((x) => [x.role, x.names])) };
-    const warnings = ['PIN kasir dan kredensial dari database sumber tidak diimpor.', 'Foto/base64 besar dari database sumber tidak diimpor untuk mencegah backup membengkak.', 'Status transaksi sumber dipetakan: 1=selesai, 2=batal.'];
+    const warnings = ['PIN kasir dan kredensial dari database sumber tidak diimpor.', 'Foto berukuran besar dari database sumber tidak diimpor agar file Backup tidak terlalu besar.', 'Status transaksi dari database sumber disesuaikan: kode 1 menjadi selesai dan kode 2 menjadi batal.'];
     if (sourceCode) warnings.push(`Sumber terdeteksi: ${sourceName} (${sourceCode}).`);
     return { kind: 'sqlite-pos', source: sourceName, createdAt: new Date().toISOString(), products, orders, customers, expenses, settings, staff, warnings };
   } finally { db.close(); }
@@ -89,7 +89,7 @@ export function migrationCounts(payload: MigrationPayload) { return { products: 
 const mergeById = <T extends { id?: string | number }>(current: T[], incoming: T[]): T[] => { const map = new Map(current.map((x) => [String(x.id), x])); incoming.forEach((x) => { const key = String(x.id || ''); if (key) map.set(key, map.has(key) ? { ...map.get(key), ...x } : x); }); return [...map.values()]; };
 
 export async function restoreSqliteMigration(payload: MigrationPayload, mode: 'merge' | 'replace'): Promise<void> {
-  const merchantId = auth.currentUser?.uid?.trim(); if (!merchantId) throw new Error('Akun belum terautentikasi.');
+  const merchantId = auth.currentUser?.uid?.trim(); if (!merchantId) throw new Error('Sesi login sudah berakhir. Silakan login kembali, lalu coba lagi.');
   const businessType = 'workshop'; const currentSettings = loadMerchantSettings(merchantId);
   const products = mode === 'replace' ? payload.products : mergeById(loadMerchantProducts(merchantId, businessType), payload.products);
   const orders = mode === 'replace' ? payload.orders : mergeById(loadMerchantOrders(merchantId, businessType), payload.orders);
