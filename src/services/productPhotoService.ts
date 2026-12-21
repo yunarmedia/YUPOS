@@ -8,16 +8,16 @@ import { ProductItem } from '../types';
  * kecil: dokumen Firestore berbatas 1 MiB untuk SELURUH katalog.
  *
  * Karena itu foto diperkecil di perangkat sebelum disimpan (sisi terpanjang
- * maks 480 px, JPEG) dan ditolak bila hasil kompresi masih terlalu besar,
+ * maks 360 px, WebP (cadangan JPEG)) dan ditolak bila hasil kompresi masih terlalu besar,
  * agar satu foto tidak menggagalkan penyimpanan produk lain.
  */
 
 /** Sisi terpanjang foto setelah diperkecil (px). */
-export const PRODUCT_PHOTO_MAX_DIMENSION = 480;
+export const PRODUCT_PHOTO_MAX_DIMENSION = 360;
 /** Target ukuran hasil kompresi; kualitas diturunkan bertahap sampai tercapai. */
-export const PRODUCT_PHOTO_TARGET_BYTES = 120 * 1024;
+export const PRODUCT_PHOTO_TARGET_BYTES = 60 * 1024;
 /** Batas keras hasil kompresi; di atas ini foto ditolak. */
-export const PRODUCT_PHOTO_MAX_BYTES = 150 * 1024;
+export const PRODUCT_PHOTO_MAX_BYTES = 80 * 1024;
 /** Batas ukuran file asal yang diterima untuk diproses. */
 export const PRODUCT_PHOTO_MAX_SOURCE_BYTES = 15 * 1024 * 1024;
 /**
@@ -86,7 +86,7 @@ const loadImage = async (file: File): Promise<{ source: CanvasImageSource; width
 };
 
 /**
- * Validasi lalu kompres foto produk menjadi data URL JPEG kecil.
+ * Validasi lalu kompres foto produk menjadi data URL WebP/JPEG kecil (Base64).
  * Melempar Error dengan pesan Bahasa Indonesia yang siap ditampilkan.
  */
 export async function compressProductPhoto(file: File): Promise<CompressedProductPhoto> {
@@ -110,12 +110,16 @@ export async function compressProductPhoto(file: File): Promise<CompressedProduc
     }
 
     // Turunkan dimensi/kualitas bertahap sampai target ukuran tercapai.
-    const attempts: Array<{ dimension: number; quality: number }> = [
-      { dimension: PRODUCT_PHOTO_MAX_DIMENSION, quality: 0.82 },
-      { dimension: PRODUCT_PHOTO_MAX_DIMENSION, quality: 0.72 },
-      { dimension: 400, quality: 0.68 },
-      { dimension: 360, quality: 0.6 },
-      { dimension: 320, quality: 0.55 },
+    // WebP lebih ringan dari JPEG pada kualitas setara; perangkat yang tidak
+    // mendukung encode WebP otomatis jatuh ke JPEG (toDataURL mengembalikan
+    // PNG bila format tidak didukung, jadi hasilnya diperiksa dulu).
+    const attempts: Array<{ dimension: number; quality: number; type: 'image/webp' | 'image/jpeg' }> = [
+      { dimension: PRODUCT_PHOTO_MAX_DIMENSION, quality: 0.8, type: 'image/webp' },
+      { dimension: PRODUCT_PHOTO_MAX_DIMENSION, quality: 0.68, type: 'image/webp' },
+      { dimension: 320, quality: 0.62, type: 'image/webp' },
+      { dimension: PRODUCT_PHOTO_MAX_DIMENSION, quality: 0.72, type: 'image/jpeg' },
+      { dimension: 320, quality: 0.6, type: 'image/jpeg' },
+      { dimension: 280, quality: 0.55, type: 'image/jpeg' },
     ];
 
     let best: CompressedProductPhoto | null = null;
@@ -132,7 +136,10 @@ export async function compressProductPhoto(file: File): Promise<CompressedProduc
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, width, height);
       context.drawImage(loaded.source, 0, 0, width, height);
-      const dataUrl = canvas.toDataURL('image/jpeg', attempt.quality);
+      let dataUrl = canvas.toDataURL(attempt.type, attempt.quality);
+      if (!dataUrl.startsWith(`data:${attempt.type}`)) {
+        dataUrl = canvas.toDataURL('image/jpeg', attempt.quality);
+      }
       best = { dataUrl, bytes: dataUrlBytes(dataUrl), width, height };
       if (best.bytes <= PRODUCT_PHOTO_TARGET_BYTES) break;
     }
