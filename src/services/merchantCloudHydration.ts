@@ -1,7 +1,7 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { BusinessType, Order } from '../types';
-import { readOrdersFromFirestore, writeOrderChunks } from './storageService';
+import { clearOrdersSyncError, readOrdersFromFirestore, recordOrdersSyncError, writeOrderChunks } from './storageService';
 import { markPendingSync } from './pendingSync';
 
 type JsonRecord = Record<string, unknown>;
@@ -259,11 +259,19 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
     writeLocal(`yupos_${merchantId}_settings`, mergedSettings);
     writeLocal('yupos_settings', mergedSettings);
 
-    const [productsSnap, cloudOrders, expensesSnap, pettyCashSnap, customersSnap] = await Promise.all([
+    // Orders dibaca dari dokumen legacy + chunk per bulan yang digabung;
+    // dokumen tunggal lama berhenti terupdate begitu melewati 1 MiB.
+    // Kegagalan membaca orders tidak boleh menggagalkan hydrate data
+    // lain (pengeluaran, modal, produk) dan harus tercatat agar kasir
+    // diberi tahu — sebelumnya satu kegagalan membuat semuanya diam.
+    const cloudOrders = await readOrdersFromFirestore(merchantId, businessType as BusinessType).catch((error) => {
+      console.error('Merchant orders cloud read failed:', error);
+      recordOrdersSyncError(merchantId, error);
+      return null;
+    });
+
+    const [productsSnap, expensesSnap, pettyCashSnap, customersSnap] = await Promise.all([
       getDoc(doc(db, 'yupos_catalog', merchantId, businessType, 'products')),
-      // Orders dibaca dari dokumen legacy + chunk per bulan yang digabung;
-      // dokumen tunggal lama berhenti terupdate begitu melewati 1 MiB.
-      readOrdersFromFirestore(merchantId, businessType as BusinessType),
       getDoc(doc(db, 'yupos_finances', merchantId, businessType, 'expenses')),
       getDoc(doc(db, 'yupos_finances', merchantId, businessType, 'pettyCash')),
       getDoc(doc(db, 'yupos_crm', merchantId, 'customers', 'data')),
@@ -306,7 +314,14 @@ export async function hydrateMerchantDataFromFirebase(uid: string): Promise<bool
         // Tulis kembali sebagai chunk per bulan (sekalian migrasi data
         // lokal yang belum pernah sampai ke cloud), lalu tandai pending
         // agar flush berikutnya memverifikasi pengakuan server.
-        await writeOrderChunks(merchantId, businessType as BusinessType, orders.value as Order[], { force: true });
+        // Kegagalan di sini dicatat dan tidak memblokir data lain.
+        try {
+          await writeOrderChunks(merchantId, businessType as BusinessType, orders.value as Order[], { force: true });
+          clearOrdersSyncError(merchantId);
+        } catch (error) {
+          console.error('Merchant orders cloud repair failed:', error);
+          recordOrdersSyncError(merchantId, error);
+        }
         markPendingSync(merchantId, 'orders');
       }
     }

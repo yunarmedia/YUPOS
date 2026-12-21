@@ -3,7 +3,7 @@ import { Order, Expense, ProductItem, StoreSettings, BusinessType } from '../typ
 import { auth, db } from '../config/firebase';
 import { loadCustomers, syncCustomersToFirebase } from './customerService';
 import { clearPendingSync, markPendingSync, readPendingSyncs } from './pendingSync';
-import { buildOrderChunkDocs, hashOrderChunk, isOrderChunkDocId, LEGACY_ORDERS_DOC_ID, mergeOrderLists } from './orderChunks';
+import { buildOrderChunkDocs, hashOrderChunk, isOrderChunkDocId, LEGACY_ORDERS_DOC_ID, mergeOrderLists, ORDERS_INDEX_DOC_ID, recentOrderChunkDocIds } from './orderChunks';
 
 export const defaultSettings: StoreSettings = {
   businessType: 'custom', customBusinessTypeName: '', storeName: '', storeAddress: '', storePhone: '', footer: '', logoBase64: '',
@@ -298,24 +298,103 @@ export function syncProductsToFirebase(products: ProductItem[], merchantId: stri
 }
 
 /**
+ * Catatan kegagalan sinkron orders terakhir, agar kasir bisa diberi tahu
+ * (sebelumnya kegagalan hydrate/sinkron hanya masuk console dan omzet
+ * tidak pernah sampai ke perangkat lain tanpa ada yang tahu).
+ */
+const ordersSyncErrorKey = (merchantId: string): string => `yupos_${merchantId}_orders_sync_error`;
+
+export function recordOrdersSyncError(merchantId: string, error: unknown): void {
+  try {
+    const message = error instanceof Error ? error.message : String(error || 'Sinkron transaksi gagal.');
+    localStorage.setItem(ordersSyncErrorKey(merchantId), JSON.stringify({ message, at: Date.now() }));
+  } catch {
+    // Abaikan: catatan error tidak boleh mengganggu kasir.
+  }
+}
+
+export function readOrdersSyncError(merchantId: string): { message: string; at: number } | null {
+  try {
+    const raw = localStorage.getItem(ordersSyncErrorKey(merchantId));
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed.message === 'string' && Number.isFinite(Number(parsed.at))) {
+      return { message: parsed.message, at: Number(parsed.at) };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearOrdersSyncError(merchantId: string): void {
+  try {
+    localStorage.removeItem(ordersSyncErrorKey(merchantId));
+  } catch {
+    // Abaikan.
+  }
+}
+
+/**
  * Baca seluruh orders dari cloud: dokumen legacy `orders` digabung
  * dengan dokumen chunk per bulan (`orders-YYYY-MM`, dst.) berdasarkan
  * ID, chunk menang untuk ID yang sama. Mengembalikan null bila belum
  * ada dokumen orders sama sekali di cloud.
+ *
+ * Chunk diambil per dokumen berdasarkan dokumen index `orders_index`,
+ * BUKAN query list satu subkoleksi: rules Firestore live bisa saja
+ * hanya mengizinkan `get` per dokumen, dan query list yang ditolak
+ * membuat seluruh hydrate gagal diam-diam (omzet tetap kosong di
+ * perangkat lain). Bila index belum ada (chunk ditulis versi sebelum
+ * index), dicoba query list; bila itu pun ditolak, dokumen chunk
+ * bulan-bulan terakhir di-probe satu per satu.
  */
 export async function readOrdersFromFirestore(merchantId: string, businessType: BusinessType): Promise<Order[] | null> {
   const id = requireMerchantId(merchantId);
-  const snapshot = await getDocs(collection(db, 'yupos_transactions', id, businessType));
+  const ordersCollection = ['yupos_transactions', id, businessType] as const;
 
-  let legacyList: unknown[] | null = null;
-  const chunkLists: unknown[][] = [];
-  snapshot.forEach((docSnap) => {
-    if (!isOrderChunkDocId(docSnap.id)) return;
-    const list = docSnap.data()?.list;
-    if (!Array.isArray(list)) return;
-    if (docSnap.id === LEGACY_ORDERS_DOC_ID) legacyList = list;
-    else chunkLists.push(list);
-  });
+  const [legacySnap, indexSnap] = await Promise.all([
+    getDoc(doc(db, ...ordersCollection, LEGACY_ORDERS_DOC_ID)),
+    getDoc(doc(db, ...ordersCollection, ORDERS_INDEX_DOC_ID)).catch(() => null),
+  ]);
+  const legacyList = legacySnap.exists() && Array.isArray(legacySnap.data()?.list)
+    ? legacySnap.data()!.list as unknown[]
+    : null;
+
+  const readChunkLists = async (docIds: string[]): Promise<unknown[][]> => {
+    const snaps = await Promise.all(docIds.map((docId) =>
+      getDoc(doc(db, ...ordersCollection, docId)).catch(() => null),
+    ));
+    const lists: unknown[][] = [];
+    for (const snap of snaps) {
+      if (snap?.exists() && Array.isArray(snap.data()?.list)) lists.push(snap.data()!.list as unknown[]);
+    }
+    return lists;
+  };
+
+  const indexedIds = indexSnap?.exists() && Array.isArray(indexSnap.data()?.chunkDocIds)
+    ? (indexSnap.data()!.chunkDocIds as unknown[]).filter(
+        (docId): docId is string => typeof docId === 'string' && docId.startsWith('orders-'),
+      )
+    : [];
+
+  let chunkLists: unknown[][] = [];
+  if (indexedIds.length > 0) {
+    chunkLists = await readChunkLists(indexedIds);
+  } else {
+    try {
+      const snapshot = await getDocs(collection(db, ...ordersCollection));
+      snapshot.forEach((docSnap) => {
+        if (docSnap.id === LEGACY_ORDERS_DOC_ID || !isOrderChunkDocId(docSnap.id)) return;
+        const list = docSnap.data()?.list;
+        if (Array.isArray(list)) chunkLists.push(list);
+      });
+    } catch (error) {
+      // Query list ditolak (mis. rules hanya mengizinkan get per dokumen):
+      // probe dokumen chunk bulan-bulan terakhir satu per satu.
+      console.warn('Orders list query failed, probing chunk documents:', error);
+      chunkLists = await readChunkLists(recentOrderChunkDocIds());
+    }
+  }
 
   if (legacyList === null && chunkLists.length === 0) return null;
   return mergeOrderLists([legacyList || [], ...chunkLists]) as Order[];
@@ -387,6 +466,16 @@ export async function writeOrderChunks(
     ));
   }
 
+  // Index chunk agar perangkat lain bisa membaca chunk per dokumen
+  // tanpa query list subkoleksi (yang bisa ditolak rules live).
+  if (writtenDocIds.length > 0 || options.force) {
+    writes.push(setDoc(
+      doc(db, 'yupos_transactions', id, businessType, ORDERS_INDEX_DOC_ID),
+      sanitizeFirestoreData({ chunkDocIds: [...docs.keys()], merchantId: id, businessType, updatedAt: Date.now() }),
+      { merge: true },
+    ));
+  }
+
   await Promise.all(writes);
   return { hashes: nextHashes, writtenDocIds };
 }
@@ -433,9 +522,11 @@ export function syncOrdersToFirebase(
         () => {
           writeOrderChunkHashes(id, businessType, hashes);
           clearPendingSync(id, 'orders');
+          clearOrdersSyncError(id);
         },
         (error) => {
           console.error('Firebase orders server acknowledgement failed:', error);
+          recordOrdersSyncError(id, error);
           options.onWarning?.('Transaksi tersimpan di perangkat ini, tetapi belum terkirim ke cloud. Periksa koneksi internet — akan dicoba ulang otomatis.');
         },
       );
@@ -443,6 +534,7 @@ export function syncOrdersToFirebase(
       return true;
     } catch (err) {
       console.error('Firebase orders sync failed:', err);
+      recordOrdersSyncError(merchantId, err);
       markPendingSync(merchantId, 'orders');
       return false;
     }

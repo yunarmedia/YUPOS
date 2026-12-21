@@ -25,8 +25,34 @@ export const ORDER_CHUNK_MAX_BYTES = 800_000;
 
 export const LEGACY_ORDERS_DOC_ID = 'orders';
 
+/**
+ * Dokumen kecil berisi daftar ID dokumen chunk yang ada di cloud.
+ * Pembaca mengambil chunk berdasarkan index ini (getDoc per dokumen),
+ * jadi tidak bergantung pada query list satu subkoleksi — rules
+ * Firestore live yang hanya mengizinkan `get` per dokumen (tanpa
+ * `list`) membuat query list ditolak dan sinkron orders gagal diam-diam.
+ */
+export const ORDERS_INDEX_DOC_ID = 'orders_index';
+
 export function isOrderChunkDocId(docId: string): boolean {
   return docId === LEGACY_ORDERS_DOC_ID || docId.startsWith('orders-');
+}
+
+/**
+ * ID dokumen chunk yang mungkin ada untuk `monthsBack` bulan terakhir
+ * (termasuk bulan berjalan dan bulan depan untuk jaga-jaga beda zona
+ * waktu), masing-masing dengan varian pecahan -p2/-p3. Dipakai sebagai
+ * fallback probing per dokumen bila index belum ada dan query list
+ * ditolak rules.
+ */
+export function recentOrderChunkDocIds(monthsBack: number = 24, now: Date = new Date()): string[] {
+  const ids: string[] = [];
+  for (let offset = 1; offset >= -monthsBack; offset -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    ids.push(`orders-${month}`, `orders-${month}-p2`, `orders-${month}-p3`);
+  }
+  return ids;
 }
 
 /** Kunci bulan 'YYYY-MM' dari tanggal order; fallback ke timestamp. */

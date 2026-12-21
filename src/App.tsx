@@ -31,7 +31,8 @@ import {
   syncOrdersToFirebase, 
   syncExpensesToFirebase, 
   syncPettyCashToFirebase,
-  flushPendingSyncs
+  flushPendingSyncs,
+  readOrdersSyncError
 } from './services/storageService';
 import {
   loadCustomers,
@@ -236,6 +237,14 @@ export default function App() {
       // Kirim ulang sinkronisasi yang sempat gagal (mis. transaksi yang dibuat
       // saat offline) memakai data lokal terbaru.
       await flushPendingSyncs(currentMId, hydratedSettings.businessType);
+
+      // Kegagalan sinkron transaksi harus terlihat, tidak diam-diam:
+      // sebelumnya omzet bisa tidak pernah sampai ke perangkat lain
+      // tanpa ada peringatan apa pun di kasir.
+      const ordersSyncError = readOrdersSyncError(currentMId);
+      if (!cancelled && ordersSyncError && Date.now() - ordersSyncError.at < 10 * 60 * 1000) {
+        showToast(`Sinkron transaksi ke cloud gagal: ${ordersSyncError.message}`, 'warning');
+      }
     })();
 
     // Saat perangkat kembali online, coba ulang sinkronisasi yang tertunda.
